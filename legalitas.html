@@ -362,7 +362,7 @@
                 desc: "Menyatakan bahwa LKP Global Course telah teregistrasi dalam sistem Kemenaker RI dan berhak menyelenggarakan program pelatihan kerja berbasis SKKNI.",
                 sign: "DIREKTUR JENDERAL BINALAVOTAS",
                 signer: "Sistem Administrasi Kelembagaan VIN Kemnaker",
-                image: "sk_kemnaker.jpg" 
+                image: null 
             },
             disdik: {
                 title: "PEMERINTAH KABUPATEN OGAN KOMERING ULU SELATAN",
@@ -404,7 +404,7 @@
             
             area.innerHTML = `
                 <div id="img-wrapper-${key}" class="w-full flex flex-col items-center justify-center space-y-4">
-                    <img 
+                    ${doc.image ? `<img 
                         src="${doc.image}" 
                         alt="Berkas SK Resmi LKP Global Course" 
                         class="max-w-full h-auto rounded-lg shadow-md border border-slate-200 select-none"
@@ -418,10 +418,10 @@
                         class="hidden inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-lg transition-all"
                     >
                         <i class="fa-solid fa-expand"></i> Lihat Gambar Ukuran Penuh
-                    </a>
+                    </a>` : ''}
                 </div>
 
-                <div id="text-fallback-${key}" class="space-y-6 hidden">
+                <div id="text-fallback-${key}" class="space-y-6 ${doc.image ? 'hidden' : ''}">
                     <div class="border-b-4 border-slate-900 pb-4 text-center space-y-1">
                         <h3 class="text-sm sm:text-base font-bold tracking-wide text-slate-950">${doc.title}</h3>
                         <p class="text-[10px] sm:text-xs font-sans text-slate-500 tracking-wider">${doc.subtitle}</p>

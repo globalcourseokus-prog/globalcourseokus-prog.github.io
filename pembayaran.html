@@ -181,6 +181,8 @@
             <form id="paymentForm">
                 <!-- INPUT NISGLC + AUTO CHECK -->
                 <div class="mb-4">
+                    <label for="verifyNisn" class="block text-sm font-semibold mb-2">NISN untuk verifikasi</label>
+                    <input id="verifyNisn" type="text" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required class="w-full px-4 py-3 mb-3 rounded-lg bg-slate-800 text-white" placeholder="10 digit NISN">
                     <label for="nisglc" class="block text-sm font-semibold text-slate-200 mb-2">NISGLC Siswa (Kode Unik)</label>
                     <div class="flex gap-2">
                         <input type="text" id="nisglc" class="w-full px-4 py-3 rounded-lg font-mono tracking-widest text-sky-400 font-bold" placeholder="Contoh: 001062626" required>
@@ -280,8 +282,7 @@
     </script>
 
     <!-- Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="glc.js"></script>
 
     <script>
         // CONFIG FIREBASE
@@ -296,84 +297,29 @@
             measurementId: "G-MPG8SQDEWB"
         };
         
-        firebase.initializeApp(firebaseConfig);
-        const database = firebase.database();
-
-        let isNisglcValid = false;
-
-        // FUNGSI VERIFIKASI NISGLC KE FIREBASE (DENGAN FALLBACK KE KUNCI LAMA NISGC)
-        function verifikasiNISGLC() {
-            const nisglcInput = document.getElementById('nisglc').value.trim();
-            const statusEl = document.getElementById('nisglcStatus');
-            const namaInput = document.getElementById('nama');
-
-            statusEl.classList.remove('hidden');
-
-            if (!nisglcInput) {
-                statusEl.className = "text-xs mt-1.5 font-semibold text-amber-400";
-                statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> Silakan masukkan nomor NISGLC terlebih dahulu.';
-                namaInput.value = "";
-                isNisglcValid = false;
-                return;
-            }
-
-            statusEl.className = "text-xs mt-1.5 font-semibold text-sky-400 animate-pulse";
-            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Memeriksa data siswa di database...';
-
-            // Query utama ke node 'pendaftaran_siswa' mencari child 'nisglc'
-            database.ref('pendaftaran_siswa')
-                .orderByChild('nisglc')
-                .equalTo(nisglcInput)
-                .once('value', function(snapshot) {
-                    if (snapshot.exists()) {
-                        let foundName = "";
-                        snapshot.forEach(function(childSnapshot) {
-                            const data = childSnapshot.val();
-                            foundName = data.nama || data.nama_lengkap;
-                        });
-
-                        namaInput.value = foundName;
-                        isNisglcValid = true;
-                        statusEl.className = "text-xs mt-1.5 font-semibold text-emerald-400";
-                        statusEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Data ditemukan! Nama Siswa: <strong>' + foundName + '</strong>';
-                    } else {
-                        // Fallback ke child lama 'nisgc' apabila data terdaftar sebelum perubahan
-                        database.ref('pendaftaran_siswa')
-                            .orderByChild('nisgc')
-                            .equalTo(nisglcInput)
-                            .once('value', function(snapshotOld) {
-                                if (snapshotOld.exists()) {
-                                    let foundName = "";
-                                    snapshotOld.forEach(function(childSnapshot) {
-                                        const data = childSnapshot.val();
-                                        foundName = data.nama || data.nama_lengkap;
-                                    });
-
-                                    namaInput.value = foundName;
-                                    isNisglcValid = true;
-                                    statusEl.className = "text-xs mt-1.5 font-semibold text-emerald-400";
-                                    statusEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Data ditemukan! Nama Siswa: <strong>' + foundName + '</strong>';
-                                } else {
-                                    namaInput.value = "";
-                                    isNisglcValid = false;
-                                    statusEl.className = "text-xs mt-1.5 font-semibold text-rose-400";
-                                    statusEl.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i> Data NISGLC tidak ditemukan! Periksa kembali nomor NISGLC Anda.';
-                                }
-                            }, function(error) {
-                                statusEl.className = "text-xs mt-1.5 font-semibold text-rose-400";
-                                statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> Gagal terhubung ke database server.';
-                                isNisglcValid = false;
-                            });
-                    }
-                }, function(error) {
-                    statusEl.className = "text-xs mt-1.5 font-semibold text-rose-400";
-                    statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> Gagal terhubung ke database server.';
-                    isNisglcValid = false;
-                });
+        let isNisglcValid = false, verification = 0, busy = false;
+        const identity = () => ({code:document.getElementById('nisglc').value.trim(),nisn:document.getElementById('verifyNisn').value.trim()});
+        const statusEl = document.getElementById('nisglcStatus');
+        function invalidate() {
+            verification++;
+            isNisglcValid = false;
+            document.getElementById('nama').value = '';
+            statusEl.classList.add('hidden');
         }
-
-        // Jalankan pengecekan saat siswa menekan Enter atau berpindah dari input NISGLC
-        document.getElementById('nisglc').addEventListener('change', verifikasiNISGLC);
+        for (const id of ['nisglc','verifyNisn']) document.getElementById(id).addEventListener('input',invalidate);
+        async function verifikasiNISGLC() {
+            invalidate();
+            const current = verification;
+            statusEl.classList.remove('hidden');
+            statusEl.textContent = 'Memeriksa identitas…';
+            try {
+                const {student} = await glc('payment-check',identity());
+                if (current !== verification) return;
+                document.getElementById('nama').value = student.nama;
+                isNisglcValid = true;
+                statusEl.textContent = 'Data siswa terverifikasi.';
+            } catch (err) { if (current === verification) statusEl.textContent = err.message; }
+        }
 
         // HITUNG NOMINAL OTOMATIS
         const checkboxes = document.querySelectorAll('.item-bayar');
@@ -399,69 +345,29 @@
             cb.addEventListener('change', updateCalculatedTotal);
         });
 
-        function encodeImageFileAsURL(element, callback) {
-            var file = element.files[0];
-            var reader = new FileReader();
-            reader.onloadend = function() {
-                callback(reader.result);
-            }
-            reader.readAsDataURL(file);
-        }
-
-        // SUBMIT FORM KE FIREBASE AGAR LANGSUNG DIBACA ADMIN REALTIME
-        document.getElementById('paymentForm').addEventListener('submit', function(e) {
+        document.getElementById('paymentForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-
-            if (!isNisglcValid) {
-                alert("Nomor NISGLC belum terverifikasi atau tidak ditemukan. Klik tombol 'Cek' terlebih dahulu!");
-                return;
-            }
-
-            if (totalNominal === 0) {
-                alert("Silakan pilih minimal satu item pembayaran!");
-                return;
-            }
-
-            const nisglc = document.getElementById('nisglc').value.trim();
-            const nama = document.getElementById('nama').value;
-            const bank = document.getElementById('bank').value;
-            const tanggal = document.getElementById('tanggal').value;
-            const fileInput = document.getElementById('bukti');
-
-            encodeImageFileAsURL(fileInput, function(base64Image) {
-                const payload = {
-                    nisglc: nisglc,
-                    nisgc: nisglc, // Fallback compatibility
-                    nama: nama,
-                    nama_lengkap: nama,
-                    nama_pengirim: nama,
-                    bank: bank,
-                    bank_tujuan: bank,
-                    metode_transfer: bank,
-                    item_pembayaran: selectedItems.join(', '),
-                    nominal: totalNominal,
-                    tanggal_bayar: tanggal,
-                    timestamp: tanggal + ' (' + new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'}) + ')',
-                    bukti: base64Image,
-                    bukti_transfer: base64Image,
-                    status_pembayaran: "MENUNGGU",
-                    status: "Pending"
-                };
-
-                // Kirim ke node 'pembayaran_pendaftaran' agar terbaca sempurna pada Panel Admin
-                database.ref('pembayaran_pendaftaran').push(payload, function(error) {
-                    if (error) {
-                        alert("Gagal mengirim konfirmasi! Silakan coba lagi.");
-                    } else {
-                        alert("Konfirmasi pembayaran sebesar Rp " + totalNominal.toLocaleString('id-ID') + " untuk " + nama + " berhasil dikirim!");
-                        document.getElementById('paymentForm').reset();
-                        document.getElementById('nisglcStatus').classList.add('hidden');
-                        isNisglcValid = false;
-                        updateCalculatedTotal();
-                        window.location.href = "index.html";
-                    }
+            if (busy) return;
+            if (!isNisglcValid) return alert('Periksa identitas siswa terlebih dahulu.');
+            if (!totalNominal) return alert('Pilih minimal satu item pembayaran.');
+            const file = document.getElementById('bukti').files[0];
+            if (!file || file.size > 2 * 1024 * 1024) return alert('Ukuran bukti maksimal 2 MB.');
+            const payload = {...identity(), bank:document.getElementById('bank').value, tanggal:document.getElementById('tanggal').value, items:[...selectedItems]};
+            busy = true;
+            const button = this.querySelector('[type=submit]');
+            button.disabled = true;
+            try {
+                payload.bukti = await new Promise((resolve,reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(Error('Bukti tidak dapat dibaca.'));
+                    reader.readAsDataURL(file);
                 });
-            });
+                await glc('payment',payload);
+                alert('Konfirmasi pembayaran berhasil dikirim.');
+                window.location.href = 'index.html';
+            } catch (err) { alert(err.message); }
+            finally { busy = false; button.disabled = false; }
         });
     </script>
 </body>

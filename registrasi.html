@@ -52,7 +52,7 @@
             <!-- NISN -->
             <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">NISN <span class="text-rose-400">*</span></label>
-                <input type="number" id="nisn" required placeholder="Contoh: 0051234567" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                <input type="text" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" id="nisn" required placeholder="Contoh: 0051234567" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
             </div>
 
             <!-- NAMA LENGKAP -->
@@ -111,7 +111,7 @@
             </div>
 
             <!-- TOMBOL SUBMIT -->
-            <button type="submit" id="submitBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2">
+            <button type="submit" id="submitBtn" disabled class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2">
                 <i class="fas fa-paper-plane"></i> Kirim Pendaftaran
             </button>
 
@@ -120,14 +120,14 @@
     </div>
 
     <!-- MODAL HASIL SUKSES PENDAFTARAN -->
-    <div id="successModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div id="successModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle" class="overflow-y-auto fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-start justify-center p-4">
         <div class="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl relative overflow-y-auto max-h-[90vh]">
             
             <div class="text-center space-y-2">
                 <div class="w-14 h-14 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center text-3xl mx-auto border border-emerald-500/30">
                     <i class="fas fa-circle-check"></i>
                 </div>
-                <h2 class="text-xl font-bold text-white">Pendaftaran Berhasil!</h2>
+                <h2 class="text-xl font-bold text-white" id="receiptTitle">Pendaftaran Berhasil!</h2>
                 <div class="bg-emerald-950/60 border border-emerald-500/30 p-3.5 rounded-xl text-xs text-emerald-300 leading-relaxed font-medium">
                     Selamat Anda sudah terdaftar menjadi siswa Yayasan Pendidikan dan Pelatihan Global Course Komputer silakan lanjut ke pembayaran pendaftaran.
                 </div>
@@ -179,9 +179,8 @@
     </div>
 
     <!-- FIREBASE & LOGIC SCRIPT -->
+    <script src="glc.js"></script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, push, onValue, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCe7o7XvCfQiMOn0dlBO20AK8IzQbz6nJw",
@@ -193,8 +192,7 @@
             appId: "1:95358874758:web:83c12f2d1cbbac3f53faa7"
         };
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
+
 
         const form = document.getElementById('formRegistrasi');
         const submitBtn = document.getElementById('submitBtn');
@@ -205,81 +203,53 @@
 
         let fotoBase64 = '';
 
-        // 1. MONITOR STATUS PENDAFTARAN DARI ADMIN (PLAY / STOP)
-        onValue(ref(db, 'system_status/pendaftaran'), (snapshot) => {
-            const isPendaftaranBuka = snapshot.val() === true;
+        let open = false, busy = false, version = 0;
+        async function refreshStatus() {
+            try { open = (await glc('status')).open; } catch { open = false; }
+            infoAlert.classList.toggle('hidden', open);
+            submitBtn.disabled = !open || busy;
+        }
+        refreshStatus();
+        setInterval(() => { if (!document.hidden) refreshStatus(); }, 60000);
 
-            if (!isPendaftaranBuka) {
-                infoAlert.classList.remove('hidden');
-                form.classList.add('opacity-50', 'pointer-events-none');
-                submitBtn.disabled = true;
-            } else {
-                infoAlert.classList.add('hidden');
-                form.classList.remove('opacity-50', 'pointer-events-none');
-                submitBtn.disabled = false;
-            }
-        });
-
-        // 2. PRATINJAU & KOMPRESI FOTO KE BASE64
-        fotoInput.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (event) {
-                    const img = new Image();
-                    img.src = event.target.result;
-                    img.onload = function () {
-                        const canvas = document.createElement('canvas');
-                        const ctx = canvas.getContext('2d');
-                        const maxWidth = 300;
-                        const scaleSize = maxWidth / img.width;
-                        canvas.width = maxWidth;
-                        canvas.height = img.height * scaleSize;
-
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        fotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
-
-                        imgPreview.src = fotoBase64;
-                        previewContainer.classList.remove('hidden');
-                    };
-                };
-                reader.readAsDataURL(file);
-            }
+        fotoInput.addEventListener('change', async () => {
+            const current = ++version, file = fotoInput.files[0];
+            fotoBase64 = '';
+            previewContainer.classList.add('hidden');
+            if (!file) return;
+            let image;
+            try {
+                if (file.size > 8 * 1024 * 1024) throw Error('Ukuran foto maksimal 8 MB.');
+                image = await createImageBitmap(file);
+                if (version !== current) return;
+                const scale = Math.min(1, 300 / Math.max(image.width, image.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.width * scale));
+                canvas.height = Math.max(1, Math.round(image.height * scale));
+                canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+                fotoBase64 = canvas.toDataURL('image/jpeg',0.75);
+                imgPreview.src = fotoBase64;
+                previewContainer.classList.remove('hidden');
+            } catch (err) { if (version === current) { fotoInput.value = ''; alert(err.message || 'Foto tidak dapat dibaca.'); } }
+            finally { image?.close(); }
         });
 
         // 3. PROSES SIMPAN PENDAFTARAN
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
+            if (!open || busy) return;
             if (!fotoBase64) {
                 alert("Harap unggah pas foto siswa terlebih dahulu!");
                 return;
             }
 
+            busy = true;
             submitBtn.disabled = true;
             submitBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Mengirim Data...`;
 
             try {
-                // Ambil jumlah pendaftar untuk nomor urut
-                const snapshotData = await get(ref(db, 'pendaftaran_siswa'));
-                const totalSiswa = snapshotData.exists() ? Object.keys(snapshotData.val()).length + 1 : 1;
-                
-                // Nomor Urut 3 Digit (001, 002, dst)
-                const noUrut = String(totalSiswa).padStart(3, '0');
-
-                // Format Tanggal Pendaftaran (DDMMYY)
-                const now = new Date();
-                const dd = String(now.getDate()).padStart(2, '0');
-                const mm = String(now.getMonth() + 1).padStart(2, '0');
-                const yy = String(now.getFullYear()).slice(-2);
-                const tglPendaftaran = `${dd}${mm}${yy}`;
-
-                // GENERATE NISGLC (No Urut + - + TglBulanTahun, contoh: 010-010926)
-                const autoNisglc = `${noUrut}-${tglPendaftaran}`;
-
                 const payload = {
-                    nisglc: autoNisglc,
-                    nisgc: autoNisglc, // Fallback compatibility untuk sistem lama
                     nisn: document.getElementById('nisn').value.trim(),
                     nama: document.getElementById('nama').value.trim(),
                     tempat_lahir: document.getElementById('tempat_lahir').value.trim(),
@@ -291,7 +261,9 @@
                     timestamp: new Date().toLocaleString('id-ID')
                 };
 
-                await push(ref(db, 'pendaftaran_siswa'), payload);
+                const saved = await glc('register',payload);
+                payload.nisglc = saved.nisglc;
+                document.getElementById('receiptTitle').textContent = saved.reused ? 'Pendaftaran sudah tercatat' : 'Pendaftaran berhasil!';
 
                 // ISI DATA KE MODAL SUKSES
                 document.getElementById('sumFoto').src = payload.foto;
@@ -314,7 +286,8 @@
             } catch (err) {
                 alert("Gagal mengirim pendaftaran: " + err.message);
             } finally {
-                submitBtn.disabled = false;
+                busy = false;
+                submitBtn.disabled = !open;
                 submitBtn.innerHTML = `<i class="fas fa-paper-plane"></i> Kirim Pendaftaran`;
             }
         });

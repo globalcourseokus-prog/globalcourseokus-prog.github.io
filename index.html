@@ -226,6 +226,61 @@
             </div>
         </section>
 
+        <section aria-label="Kegiatan Global Course" class="bg-slate-50 px-4 py-8">
+            <div id="campus" class="relative mx-auto max-w-5xl overflow-hidden rounded-2xl bg-slate-900 shadow-xl text-white" style="aspect-ratio:2.25;min-height:260px">
+                <img src="Laboratorium Komputer Modern.jpeg" decoding="async" alt="Laboratorium Komputer Modern" class="absolute inset-0 w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent pointer-events-none"></div>
+                <div class="absolute bottom-0 inset-x-0 p-5 sm:p-8">
+                    <a href="galeri.html" class="text-xs font-bold tracking-widest text-sky-200">GALERI KEGIATAN ↗</a>
+                    <h2 class="text-lg sm:text-2xl font-bold mb-3">Laboratorium Komputer Modern</h2>
+                    <div class="flex justify-between items-center"><div id="dots" class="flex"></div>
+                        <div class="flex gap-2">
+                            <button id="prevSlide" aria-label="Foto sebelumnya" class="rounded-full bg-white/20 w-9 h-9 text-xl">‹</button>
+                            <button id="pauseSlide" class="rounded-full bg-white/20 px-3 text-xs font-bold">Jeda</button>
+                            <button id="nextSlide" aria-label="Foto berikutnya" class="rounded-full bg-white/20 w-9 h-9 text-xl">›</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <script>
+        (()=>{
+            const photos=['Laboratorium Komputer Modern','Sesi Diskusi','Praktikum Desain Grafis','Ruang Teori & Presentasi Proyektor','Praktik Aplikasi Perkantoran','Penyerahan Sertifikat Kelulusan'];
+            const box=document.getElementById('campus'),get=id=>document.getElementById(id),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            let active=0,seq=0,paused=reduce,visible=false,timer;
+            const dots=photos.map((name,i)=>{
+                const dot=document.createElement('button');
+                dot.setAttribute('aria-label',name);
+                dot.className='w-5 h-9 text-xl';
+                dot.textContent='•';dot.onclick=()=>show(i);
+                get('dots').append(dot);return dot;
+            });
+            function schedule(){
+                clearTimeout(timer);
+                get('pauseSlide').textContent=paused?'Putar':'Jeda';
+                dots.forEach((dot,i)=>{dot.style.color=i===active?'#38bdf8':'#fff';dot.setAttribute('aria-current',String(i===active));});
+                if(!paused&&visible&&!document.hidden)timer=setTimeout(()=>show(active+1),5500);
+            }
+            async function show(n){
+                const i=(n+photos.length)%photos.length,request=++seq;
+                const img=new Image(),old=box.querySelector('img:last-of-type');
+                img.alt=photos[i];img.className=old.className;img.src=img.alt+'.jpeg';
+                try{await img.decode();}catch{schedule();return;}
+                if(request!==seq)return;
+                box.querySelector('img:last-of-type').after(img);active=i;
+                box.querySelector('h2').textContent=img.alt;
+                if(!reduce)img.animate([{opacity:0},{opacity:1}],{duration:650,easing:'ease-out'}).finished.then(()=>old.remove());
+                else old.remove();
+                schedule();
+            }
+            get('pauseSlide').onclick=()=>{paused=!paused;schedule();};
+            get('prevSlide').onclick=()=>show(active-1);
+            get('nextSlide').onclick=()=>show(active+1);
+            document.addEventListener('visibilitychange',schedule);
+            new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule();}).observe(box);
+            schedule();
+        })();
+        </script>
         <!-- STATS BAR -->
         <div class="bg-white border-b border-slate-200 py-8 relative z-10">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -430,7 +485,7 @@
                     </div>
 
                     <!-- FORM PENCARIAN -->
-                    <form id="searchForm" class="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto">
+        <form id="searchForm" class="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto">
                         <div class="relative flex-grow">
                             <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
                             <input 
@@ -630,22 +685,12 @@
     </script>
 
     <!-- SCRIPT FIREBASE LOGIC PENCARIAN SISWA -->
+<script src="glc.js"></script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyCe7o7XvCfQiMOn0dlBO20AK8IzQbz6nJw",
-            authDomain: "lkp-global-course.firebaseapp.com",
-            databaseURL: "https://lkp-global-course-default-rtdb.firebaseio.com",
-            projectId: "lkp-global-course",
-            storageBucket: "lkp-global-course.firebasestorage.app",
-            messagingSenderId: "95358874758",
-            appId: "1:95358874758:web:83c12f2d1cbbac3f53faa7"
-        };
+        
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
+
 
         const searchForm = document.getElementById('searchForm');
         const inputNisglc = document.getElementById('inputNisglc');
@@ -667,25 +712,7 @@
             resultNotFound.classList.add('hidden');
 
             try {
-                const snapshot = await get(ref(db, 'pendaftaran_siswa'));
-                let foundData = null;
-                
-                if (snapshot.exists()) {
-                    const data = snapshot.val();
-                    const cleanQuery = queryVal.replace(/[^0-9a-zA-Z]/g, '').toLowerCase();
-
-                    for (let key in data) {
-                        const item = data[key];
-                        const cleanNisglc = item.nisglc ? item.nisglc.replace(/[^0-9a-zA-Z]/g, '').toLowerCase() : '';
-                        const cleanNisgc = item.nisgc ? item.nisgc.replace(/[^0-9a-zA-Z]/g, '').toLowerCase() : '';
-
-                        if (cleanNisglc === cleanQuery || cleanNisgc === cleanQuery || (item.nisglc && item.nisglc.toLowerCase() === queryVal.toLowerCase())) {
-                            foundData = item;
-                            break;
-                        }
-                    }
-                }
-
+                const {student:foundData} = await glc('lookup',{code:queryVal});
                 searchResult.classList.remove('hidden');
 
                 if (foundData) {

@@ -38,12 +38,21 @@
             font-weight: 700 !important;
         }
 
-        body {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-        }
+        body {user-select:text}
+        .ledger {font-size:13px}
+        .ledger input,.ledger select,.ledger button,.studentState,#statusFilter {padding:9px 12px;background:#132338;color:#f1f5f9;border:1px solid #334155;border-radius:9px;max-width:100%;color-scheme:dark}
+        .ledger button {color:#7dd3fc;white-space:nowrap;font-weight:600}
+        .ledger button:hover,.ledger button.primary {background:#0369a1;color:white}
+        .ledger button:disabled {opacity:.5}
+        .ledger th,.ledger td {padding:12px;text-align:left;border-bottom:1px solid #243247;white-space:nowrap}
+        .ledger th,.ledger small {color:#94a3b8}
+        .ledger small {display:block}
+        .ledger summary {cursor:pointer;color:#7dd3fc}
+        .ledger dialog {margin:auto;background:#0f172a;color:white;padding:22px;border-radius:16px;width:min(94vw,480px);max-height:90vh}
+        .ledger dialog::backdrop {background:#020617cc}
+        .ledger label,.ledger label input,.ledger label select {display:block;width:100%;margin:6px 0}
+        .ledger .wrap {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+        .ledger .tile {background:#101e33;padding:14px;border-radius:12px;min-width:0;overflow-wrap:anywhere}
     </style>
 </head>
 <body class="bg-tech min-h-screen font-sans text-slate-100 flex flex-col justify-center">
@@ -61,12 +70,12 @@
 
             <form onsubmit="handleLogin(event)" class="space-y-4 text-left">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Username / Email</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Email admin</label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
                             <i class="fa-solid fa-user text-xs"></i>
                         </span>
-                        <input type="text" id="loginUser" required class="w-full pl-9 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-all" placeholder="Masukkan Username / Email">
+                        <input type="email" autocomplete="username" id="loginUser" required class="w-full pl-9 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-all" placeholder="Masukkan Email admin">
                     </div>
                 </div>
 
@@ -76,12 +85,12 @@
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
                             <i class="fa-solid fa-key text-xs"></i>
                         </span>
-                        <input type="password" id="loginPass" required class="w-full pl-9 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-all" placeholder="Masukkan Password">
+                        <input type="password" autocomplete="current-password" id="loginPass" required class="w-full pl-9 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-all" placeholder="Masukkan Password">
                     </div>
                 </div>
 
                 <div id="loginError" class="hidden text-rose-400 text-xs font-medium text-center bg-rose-500/10 p-2 rounded-lg border border-rose-500/20">
-                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Username atau Password salah!
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Login gagal atau akun belum memiliki hak admin.
                 </div>
 
                 <button type="submit" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs py-3 rounded-xl transition-all shadow-lg shadow-sky-600/30 flex items-center justify-center gap-2">
@@ -168,8 +177,11 @@
 
             </div>
 
+            <div id="dashboard" class="ledger card-tech rounded-2xl p-5">Memuat ringkasan…</div>
             <!-- NAVIGATION TABS -->
             <div class="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
+                <button id="tabBtnJadwal" onclick="switchTab('jadwal')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 whitespace-nowrap">Jadwal Kursus</button>
+                <button id="tabBtnKeuangan" onclick="switchTab('keuangan')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 whitespace-nowrap"><i class="fa-solid fa-coins"></i> Pembayaran Siswa</button>
                 <button id="tabBtnUjian" onclick="switchTab('ujian')" class="tab-btn-active px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 whitespace-nowrap">
                     <i class="fa-solid fa-graduation-cap"></i> Hasil Ujian
                 </button>
@@ -182,6 +194,25 @@
             </div>
 
             <!-- CONTAINER TAB 1: HASIL UJIAN -->
+            <div id="tabContentJadwal" class="ledger card-tech rounded-2xl p-5 hidden">
+                <h3 class="font-bold text-sky-400 text-base">Jadwal Kursus</h3>
+                <div class="wrap my-3"><button class="primary" id="oneSchedule">+ Impor aktif</button><button id="allSchedule">+ Semua aktif</button><button id="manualSchedule">+ Manual</button><input id="findSchedule" placeholder="Nama, NISGLC, kelas"><select id="dayFilter" aria-label="Hari"></select></div>
+                <div class="overflow-x-auto"><table class="w-full"><thead><tr><th>No.</th><th>Nama siswa</th><th>NISGLC</th><th>Kelas</th><th>Hari</th><th>Mulai</th><th>Selesai</th><th>Aksi</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
+                <dialog id="scheduleDialog"><form id="scheduleForm"></form></dialog>
+            </div>
+            <div id="tabContentKeuangan" class="ledger card-tech rounded-2xl p-5 hidden">
+                <h3 class="font-bold text-sky-400 text-base">Pembayaran Siswa</h3>
+                <p class="my-3 text-slate-400">Catat penerimaan satu kali setelah verifikasi. Bukti pada tab Data Pembayaran tidak otomatis masuk kas.</p>
+                <div class="wrap">
+                    <select id="kindBill" aria-label="Jenis pembayaran"><option value="">Semua pembayaran</option><option value="pendaftaran">Pembayaran Pendaftaran</option><option value="bulanan">Pembayaran Bulanan / Angsuran</option></select>
+                    <button class="primary" id="importOne">+ Impor aktif</button><button id="importAll">+ Semua aktif</button><button id="manual">+ Manual</button>
+                    <input id="findBill" type="search" placeholder="Nama atau NISGLC" aria-label="Cari siswa">
+                    <input id="monthBill" type="month" aria-label="Periode tagihan">
+                    <button id="clearBill">Semua periode</button>
+                </div>
+                <div id="accounts" class="mt-4"></div>
+                <dialog id="cashDialog"><form id="cashForm"></form></dialog>
+            </div>
             <div id="tabContentUjian" class="card-tech rounded-2xl p-6 shadow-2xl">
                 <h3 class="text-base font-bold text-sky-400 mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-graduation-cap"></i> Data Hasil Uji Kompetensi Siswa
@@ -189,7 +220,7 @@
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
+                            <tr class="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800"><th>No.</th>
                                 <th class="py-3 px-4">WAKTU UJIAN</th>
                                 <th class="py-3 px-4">NISGLC</th>
                                 <th class="py-3 px-4">NAMA SISWA</th>
@@ -210,11 +241,12 @@
                 <h3 class="text-base font-bold text-emerald-400 mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-users"></i> Data Pendaftaran / Registrasi Siswa
                 </h3>
+                <select id="statusFilter" aria-label="Filter status siswa"><option value="">Semua status</option><option>AKTIF</option><option>TAMAT</option><option>BERHENTI</option><option>Belum ditentukan</option></select>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                                <th class="py-3 px-4 text-center">FOTO</th>
+                                <th>No.</th><th>Status</th><th class="py-3 px-4 text-center">FOTO</th>
                                 <th class="py-3 px-4">TANGGAL</th>
                                 <th class="py-3 px-4">NISGLC</th>
                                 <th class="py-3 px-4">NISN</th>
@@ -324,106 +356,55 @@
 
     <!-- Firebase SDK v8 -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
+    <script src="admin-db.js"></script>
+    <script src="operasi.js"></script>
     <script>
-        /* PROTEKSI DEVTOOLS */
-        document.addEventListener('contextmenu', function(e) {
+        let panelActive = false;
+        async function checkAuthStatus() {
+            try { for (const key of ['savedAdminPass','savedAdminUser','adminLoggedIn']) localStorage.removeItem(key); } catch {}
+            await Spark.ready;
+            firebase.auth().onIdTokenChanged(async user => {
+                let allowed=false;
+                try { allowed=user && user.uid===Spark.admin && (await adminCall('admin-session',{})).ok; }
+                catch { allowed=false; }
+                if(user!==firebase.auth().currentUser) return;
+                document.getElementById('loginScreen').classList.toggle('hidden',!!allowed);
+                document.getElementById('adminContent').classList.toggle('hidden',!allowed);
+                if (allowed && !panelActive) { panelActive = true; initFirebaseAndData(); }
+                if (!allowed && panelActive) { panelActive=false; firebase.database().goOffline(); document.getElementById('adminContent').replaceChildren(); location.reload(); return; }
+                if (user && !allowed) {
+                    document.getElementById('loginError').classList.remove('hidden');
+                    await firebase.auth().signOut();
+                }
+            });
+        }
+        async function handleLogin(e) {
             e.preventDefault();
-        });
-
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'F12' || e.keyCode === 123) {
-                e.preventDefault();
-                return false;
-            }
-            if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c' || e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) {
-                e.preventDefault();
-                return false;
-            }
-            if (e.ctrlKey && (e.key === 'u' || e.key === 'U' || e.key === 's' || e.key === 'S' || e.keyCode === 85 || e.keyCode === 83)) {
-                e.preventDefault();
-                return false;
-            }
-        });
-
-        /* SISTEM LOGIN ADMIN & CREDENTIALS FIREBASE */
-        const AUTH_PASS = ["32164", "DvSwLTPXePNudeYneqeG9QvknCs1", "Adminglc01"];
-
-        function checkAuthStatus() {
-            const savedUser = localStorage.getItem('savedAdminUser');
-            const savedPass = localStorage.getItem('savedAdminPass');
-            if (savedUser) document.getElementById('loginUser').value = savedUser;
-            if (savedPass) document.getElementById('loginPass').value = savedPass;
-
-            if (localStorage.getItem('adminLoggedIn') === 'true') {
-                document.getElementById('loginScreen').classList.add('hidden');
-                document.getElementById('adminContent').classList.remove('hidden');
-                initFirebaseAndData();
-            } else {
-                document.getElementById('loginScreen').classList.remove('hidden');
-                document.getElementById('adminContent').classList.add('hidden');
-            }
+            const err = document.getElementById('loginError');
+            const pass = document.getElementById('loginPass');
+            err.classList.add('hidden');
+            try {
+                await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+                await firebase.auth().signInWithEmailAndPassword(document.getElementById('loginUser').value.trim(),pass.value);
+            } catch { err.classList.remove('hidden'); }
+            finally { pass.value = ''; }
         }
-
-        function handleLogin(e) {
-            e.preventDefault();
-            const userInput = document.getElementById('loginUser').value.trim();
-            const passInput = document.getElementById('loginPass').value.trim();
-            const errBox = document.getElementById('loginError');
-
-            const userLower = userInput.toLowerCase();
-            const targetUID = "dvswltpxepnudeyneqeg9qvkncs1";
-            const targetEmail = "globalcourseokus@gmail.com";
-
-            const isUserValid = (
-                userLower === "adminglc" || 
-                userLower === "user adminglc" || 
-                userLower === targetUID || 
-                userLower === targetEmail
-            );
-            const isPassValid = AUTH_PASS.includes(passInput);
-
-            if (isUserValid && isPassValid) {
-                localStorage.setItem('adminLoggedIn', 'true');
-                localStorage.setItem('savedAdminUser', userInput);
-                localStorage.setItem('savedAdminPass', passInput);
-
-                errBox.classList.add('hidden');
-                checkAuthStatus();
-            } else {
-                errBox.classList.remove('hidden');
-            }
+        async function handleLogout() {
+            if (confirm('Keluar dari Panel Admin?')) await firebase.auth().signOut();
         }
-
-        function handleLogout() {
-            if (confirm("Apakah kamu yakin ingin keluar dari Panel Admin?")) {
-                localStorage.removeItem('adminLoggedIn');
-                location.reload();
-            }
-        }
-
+        const esc = value => String(value ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+        const safeImage = value => typeof value === 'string' && /^(?:https:\/\/|data:image\/(?:png|jpeg|jpg|gif|webp);base64,)/i.test(value) ? value : '';
         /* LOGIKA FIREBASE & PANEL ADMIN */
-        const firebaseConfig = {
-            apiKey: "AIzaSyCe7o7XvCfQiMOn0dlBO20AK8IzQbz6nJw",
-            authDomain: "lkp-global-course.firebaseapp.com",
-            databaseURL: "https://lkp-global-course-default-rtdb.firebaseio.com",
-            projectId: "lkp-global-course",
-            storageBucket: "lkp-global-course.firebasestorage.app",
-            messagingSenderId: "95358874758",
-            appId: "1:95358874758:web:83c12f2d1cbbac3f53faa7",
-            measurementId: "G-MPG8SQDEWB"
-        };
-        
         let database;
-        let siswaRegisterMap = {};
-        let registrasiDataStore = {};
+        let siswaRegisterMap = Object.create(null);
+        let registrasiDataStore = Object.create(null);
         let currentStatus = { pendaftaran: false, ujian: false };
 
         function initFirebaseAndData() {
-            if (!firebase.apps.length) {
-                firebase.initializeApp(firebaseConfig);
-            }
             database = firebase.database();
 
             database.ref('system_status').on('value', function(snapshot) {
@@ -458,13 +439,22 @@
                     btnUjian.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all shadow-md";
                     btnUjian.innerHTML = '<i class="fa-solid fa-play"></i> BUKA UJIAN';
                 }
-            });
+            }, readError);
 
+            initLedger(); initSparkAdmin();
             loadRegistrasiData();
             loadPembayaranData();
+            loadHasilUjianData();
         }
 
         function switchTab(tabName) {
+            for(const k of ['Jadwal']){
+                const on=tabName===k.toLowerCase();
+                document.getElementById('tabContent'+k).classList.toggle('hidden',!on);
+                document.getElementById('tabBtn'+k).classList.toggle('tab-btn-active',on);
+            }
+            document.getElementById('tabContentKeuangan').classList.toggle('hidden',tabName!=='keuangan');
+            document.getElementById('tabBtnKeuangan').classList.toggle('tab-btn-active',tabName==='keuangan');
             document.getElementById('tabContentUjian').classList.add('hidden');
             document.getElementById('tabContentRegistrasi').classList.add('hidden');
             document.getElementById('tabContentPembayaran').classList.add('hidden');
@@ -498,17 +488,19 @@
         function loadRegistrasiData() {
             const tbody = document.getElementById('registrasiTableBody');
             database.ref('pendaftaran_siswa').on('value', function(snapshot) {
+                studentsSnapshot=snapshot;
                 tbody.innerHTML = '';
-                siswaRegisterMap = {};
-                registrasiDataStore = {};
+                siswaRegisterMap = Object.create(null);
+                registrasiDataStore = Object.create(null);
 
                 if (!snapshot.exists()) {
-                    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-500">Belum ada data pendaftaran siswa.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-500">Belum ada data pendaftaran siswa.</td></tr>`; refreshLedger();
                     return;
                 }
 
                 snapshot.forEach(function(child) {
                     const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                     const key = child.key;
 
                     registrasiDataStore[key] = { ...data, key };
@@ -521,51 +513,53 @@
                     
                     const tempat = data.tempat_lahir || '';
                     const tgl = data.tanggal_lahir || data.tgl_lahir || '';
-                    const ttl = data.ttl || (tempat || tgl ? `${tempat}${tempat && tgl ? ', ' : ''}${tgl}` : '-');
+                    const ttl = (tempat || tgl ? `${tempat}${tempat && tgl ? ', ' : ''}${tgl}` : data.ttl || '-');
 
                     const paket = data.paket_kelas || data.program || data.kelas || '-';
                     const alamat = data.alamat || '-';
-                    const foto = data.foto || data.foto_siswa || data.pas_foto || data.url_foto || null;
+                    const foto = safeImage(data.foto || data.foto_siswa || data.pas_foto || data.url_foto);
 
-                    siswaRegisterMap[nisglc] = { nama, paket, nisn };
+                    siswaRegisterMap[nisglc] = Object.hasOwn(siswaRegisterMap, nisglc) ? null : { nama, paket, nisn };
 
-                    tbody.innerHTML += `
+                    tbody.insertAdjacentHTML('beforeend', `
                         <tr class="hover:bg-slate-800/50 transition-colors">
+                            <td class="serial"></td><td><select aria-label="Status siswa" class="studentState" data-id="${esc(key)}"></select></td>
                             <td class="py-3.5 px-4 text-center">
                                 ${foto ? `
-                                    <img src="${foto}" alt="Foto ${nama}" onclick="openModal('${foto}', 'Foto Siswa - ${nama}')" class="w-10 h-10 object-cover rounded-full border border-sky-400 cursor-pointer hover:scale-110 transition-transform mx-auto shadow">
+                                    <img src="${esc(foto)}" alt="Foto ${esc(nama)}" onclick="openModal(this.src,this.alt)" class="w-10 h-10 object-cover rounded-full border border-sky-400 cursor-pointer hover:scale-110 transition-transform mx-auto shadow">
                                 ` : `
                                     <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500 mx-auto text-xs" title="Tanpa Foto">
                                         <i class="fa-solid fa-user"></i>
                                     </div>
                                 `}
                             </td>
-                            <td class="py-3.5 px-4 text-slate-400 font-mono whitespace-nowrap">${tanggal}</td>
-                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400 whitespace-nowrap">${nisglc}</td>
-                            <td class="py-3.5 px-4 font-mono text-slate-300 font-medium whitespace-nowrap">${nisn}</td>
-                            <td class="py-3.5 px-4 font-semibold text-white whitespace-nowrap">${nama}</td>
+                            <td class="py-3.5 px-4 text-slate-400 font-mono whitespace-nowrap">${esc(tanggal)}</td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400 whitespace-nowrap">${esc(nisglc)}</td>
+                            <td class="py-3.5 px-4 font-mono text-slate-300 font-medium whitespace-nowrap">${esc(nisn)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-white whitespace-nowrap">${esc(nama)}</td>
                             <td class="py-3.5 px-4 text-emerald-400 font-mono whitespace-nowrap">
-                                ${wa !== '-' ? `<a href="https://wa.me/${wa.toString().replace(/[^0-9]/g, '')}" target="_blank" class="hover:underline flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-emerald-400"></i> ${wa}</a>` : '-'}
+                                ${wa !== '-' ? `<a href="https://wa.me/${wa.toString().replace(/[^0-9]/g, '')}" target="_blank" class="hover:underline flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-emerald-400"></i> ${esc(wa)}</a>` : '-'}
                             </td>
-                            <td class="py-3.5 px-4 text-slate-300 font-medium whitespace-nowrap">${ttl}</td>
-                            <td class="py-3.5 px-4 text-slate-200 font-medium whitespace-nowrap">${paket}</td>
-                            <td class="py-3.5 px-4 text-slate-400 max-w-xs truncate">${alamat}</td>
+                            <td class="py-3.5 px-4 text-slate-300 font-medium whitespace-nowrap">${esc(ttl)}</td>
+                            <td class="py-3.5 px-4 text-slate-200 font-medium whitespace-nowrap">${esc(paket)}</td>
+                            <td class="py-3.5 px-4 text-slate-400 max-w-xs truncate">${esc(alamat)}</td>
                             <td class="py-3.5 px-4 text-center">
                                 <div class="flex items-center justify-center gap-1.5">
-                                    <button onclick="bukaModalEditSiswa('${key}')" title="Edit Data Siswa" class="bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 p-2 rounded-lg border border-amber-500/30 transition-all">
+                                    <button data-key="${esc(key)}" onclick="bukaModalEditSiswa(this.dataset.key)" title="Edit Data Siswa" class="bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 p-2 rounded-lg border border-amber-500/30 transition-all">
                                         <i class="fa-solid fa-user-pen"></i>
                                     </button>
-                                    <button onclick="hapusData('pendaftaran_siswa', '${key}')" title="Hapus Data" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 p-2 rounded-lg border border-rose-500/30 transition-all">
+                                    <button data-key="${esc(key)}" onclick="hapusData('pendaftaran_siswa', this.dataset.key)" title="Arsipkan data" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 p-2 rounded-lg border border-rose-500/30 transition-all">
                                         <i class="fa-solid fa-trash-can"></i>
                                     </button>
                                 </div>
                             </td>
                         </tr>
-                    `;
+                    `);
                 });
 
-                loadHasilUjianData();
-            });
+                refreshLedger();
+                if (lastExamSnapshot) renderExams(lastExamSnapshot);
+            }, readError);
         }
 
         function bukaModalEditSiswa(key) {
@@ -573,6 +567,7 @@
             if (!data) return;
 
             document.getElementById('editSiswaKey').value = key;
+            document.getElementById('editSiswaKey').dataset.rev = data.revisi || 0;
             document.getElementById('editNisn').value = data.nisn || '';
             document.getElementById('editNama').value = data.nama || data.nama_lengkap || '';
             document.getElementById('editWa').value = data.whatsapp || data.no_wa || data.no_hp || data.telepon || data.hp || '';
@@ -588,7 +583,7 @@
             document.getElementById('editSiswaModal').classList.add('hidden');
         }
 
-        function simpanEditSiswa(e) {
+        async function simpanEditSiswa(e) {
             e.preventDefault();
             const key = document.getElementById('editSiswaKey').value;
             if (!key) return;
@@ -606,7 +601,7 @@
                 alamat: document.getElementById('editAlamat').value.trim()
             };
 
-            database.ref('pendaftaran_siswa/' + key).update(updatedData)
+            Promise.resolve().then(async () => glc('edit',{...updatedData,id:key,revisi:Number(document.getElementById('editSiswaKey').dataset.rev)},await firebase.auth().currentUser.getIdToken()))
                 .then(() => {
                     alert("Data siswa berhasil diperbarui!");
                     closeEditSiswaModal();
@@ -616,17 +611,22 @@
                 });
         }
 
+        let lastExamSnapshot = null;
         function loadHasilUjianData() {
+            database.ref('hasil_ujian').on('value', snapshot => { lastExamSnapshot = snapshot; renderExams(snapshot);  }, readError);
+        }
+        function readError() { alert('Data admin gagal dimuat. Periksa sesi dan koneksi.'); }
+        function renderExams(snapshot) {
             const tbody = document.getElementById('ujianTableBody');
-            database.ref('hasil_ujian').on('value', function(snapshot) {
                 tbody.innerHTML = '';
                 if (!snapshot.exists()) {
-                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-500">Belum ada data hasil ujian.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">Belum ada data hasil ujian.</td></tr>`;
                     return;
                 }
 
                 snapshot.forEach(function(child) {
                     const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                     const key = child.key;
 
                     const waktu = data.waktu_ujian || data.waktu || data.tanggal || data.timestamp || '-';
@@ -670,37 +670,36 @@
                         status = (skor !== '-' && Number(skor) >= 70) ? 'LULUS' : 'TIDAK LULUS';
                     }
 
-                    const isLulus = status.toUpperCase().includes('LULUS') && !status.toUpperCase().includes('TIDAK');
+                    const isLulus = String(status).toUpperCase().includes('LULUS') && !String(status).toUpperCase().includes('TIDAK');
                     const badgeClass = isLulus ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
 
-                    tbody.innerHTML += `
+                    tbody.insertAdjacentHTML('beforeend', `
                         <tr class="hover:bg-slate-800/50 transition-colors">
-                            <td class="py-3.5 px-4 text-slate-400 font-mono">${waktu}</td>
-                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400">${nisglc}</td>
-                            <td class="py-3.5 px-4 font-semibold text-white">${nama || '-'}</td>
-                            <td class="py-3.5 px-4 text-slate-200 font-medium">${kelas}</td>
+                            <td>${tbody.rows.length+1}</td><td class="py-3.5 px-4 text-slate-400 font-mono">${esc(waktu)}</td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400">${esc(nisglc)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-white">${esc(nama || '-')}</td>
+                            <td class="py-3.5 px-4 text-slate-200 font-medium">${esc(kelas)}</td>
                             <td class="py-3.5 px-4">
-                                <div class="font-mono font-bold text-amber-400 text-sm">${skor}</div>
+                                <div class="font-mono font-bold text-amber-400 text-sm">${esc(skor)}</div>
                                 <div class="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
-                                    <span class="text-emerald-400 font-medium">B: ${benar}</span> | 
-                                    <span class="text-rose-400 font-medium">S: ${salah}</span> | 
-                                    <span class="text-slate-300">Total: ${totalSoal}</span>
+                                    <span class="text-emerald-400 font-medium">B: ${esc(benar)}</span> | 
+                                    <span class="text-rose-400 font-medium">S: ${esc(salah)}</span> | 
+                                    <span class="text-slate-300">Total: ${esc(totalSoal)}</span>
                                 </div>
                             </td>
                             <td class="py-3.5 px-4">
                                 <span class="px-2.5 py-1 rounded-md text-[11px] font-bold border ${badgeClass}">
-                                    ${status}
+                                    ${esc(status)}
                                 </span>
                             </td>
                             <td class="py-3.5 px-4 text-center">
-                                <button onclick="hapusData('hasil_ujian', '${key}')" title="Hapus Data" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 p-2 rounded-lg border border-rose-500/30 transition-all">
+                                <button data-key="${esc(key)}" onclick="hapusData('hasil_ujian', this.dataset.key)" title="Arsipkan data" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 p-2 rounded-lg border border-rose-500/30 transition-all">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </td>
                         </tr>
-                    `;
+                    `);
                 });
-            });
         }
 
         function loadPembayaranData() {
@@ -714,6 +713,7 @@
 
                 snapshot.forEach(function(child) {
                     const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                     const key = child.key;
                     const waktu = data.tanggal_bayar || data.timestamp || '-';
                     const nisglc = data.nisglc || data.nisgc || key;
@@ -721,9 +721,9 @@
                     const jenisBayar = data.item_pembayaran || data.pembayaran_untuk || '-';
                     const bank = data.metode_transfer || data.bank_tujuan || '-';
                     const nominal = data.nominal ? 'Rp ' + Number(data.nominal).toLocaleString('id-ID') : 'Rp 0';
-                    const bukti = data.bukti_transfer || null;
+                    const bukti = safeImage(data.bukti_transfer || data.bukti);
 
-                    const statusPembayaran = (data.status_pembayaran || data.status || 'MENUNGGU').toUpperCase();
+                    const statusPembayaran = String(data.status_pembayaran || data.status || 'MENUNGGU').toUpperCase();
                     let statusBadgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
                     if (statusPembayaran === 'VALID') {
                         statusBadgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
@@ -731,43 +731,43 @@
                         statusBadgeClass = 'bg-rose-500/15 text-rose-400 border-rose-500/30';
                     }
 
-                    tbody.innerHTML += `
+                    tbody.insertAdjacentHTML('beforeend', `
                         <tr class="hover:bg-slate-800/50 transition-colors">
-                            <td class="py-3.5 px-4 text-slate-400 font-mono">${waktu}</td>
-                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400">${nisglc}</td>
-                            <td class="py-3.5 px-4 font-semibold text-white">${nama}</td>
+                            <td class="py-3.5 px-4 text-slate-400 font-mono">${esc(waktu)}</td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-sky-400">${esc(nisglc)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-white">${esc(nama)}</td>
                             <td class="py-3.5 px-4">
                                 <span class="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-300 font-medium px-2.5 py-1 rounded-md border border-amber-500/30">
-                                    <i class="fa-solid fa-circle-check text-[10px]"></i> ${jenisBayar}
+                                    <i class="fa-solid fa-circle-check text-[10px]"></i> ${esc(jenisBayar)}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-slate-300">${bank}</td>
-                            <td class="py-3.5 px-4 font-bold text-emerald-400 font-mono">${nominal}</td>
+                            <td class="py-3.5 px-4 text-slate-300">${esc(bank)}</td>
+                            <td class="py-3.5 px-4 font-bold text-emerald-400 font-mono">${esc(nominal)}</td>
                             <td class="py-3.5 px-4">
-                                ${bukti ? `<button onclick="openModal('${bukti}', 'Bukti Transfer - ${nama}')" class="text-sky-400 hover:text-sky-300 font-semibold inline-flex items-center gap-1 hover:underline"><i class="fa-solid fa-image"></i> Lihat Bukti</button>` : '<span class="text-slate-500 italic">Tanpa Bukti</span>'}
+                                ${bukti ? `<button data-src="${esc(bukti)}" onclick="openModal(this.dataset.src,'Bukti Transfer')" class="text-sky-400 hover:text-sky-300 font-semibold inline-flex items-center gap-1 hover:underline"><i class="fa-solid fa-image"></i> Lihat Bukti</button>` : '<span class="text-slate-500 italic">Tanpa Bukti</span>'}
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 <div class="flex flex-col items-center gap-1.5">
                                     <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${statusBadgeClass}">
-                                        ${statusPembayaran}
+                                        ${esc(statusPembayaran)}
                                     </span>
                                     <div class="flex items-center gap-1">
-                                        <button onclick="konfirmasiPembayaran('${key}', 'VALID')" title="Tandai Pembayaran Valid" class="bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/30 transition-all font-semibold flex items-center gap-1 text-[10px]">
+                                        <button data-key="${esc(key)}" onclick="konfirmasiPembayaran(this.dataset.key, 'VALID')" title="Tandai Pembayaran Valid" class="bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/30 transition-all font-semibold flex items-center gap-1 text-[10px]">
                                             <i class="fa-solid fa-check"></i> Valid
                                         </button>
-                                        <button onclick="konfirmasiPembayaran('${key}', 'TIDAK VALID')" title="Tandai Pembayaran Tidak Valid" class="bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 px-2 py-1 rounded-lg border border-rose-500/30 transition-all font-semibold flex items-center gap-1 text-[10px]">
+                                        <button data-key="${esc(key)}" onclick="konfirmasiPembayaran(this.dataset.key, 'TIDAK VALID')" title="Tandai Pembayaran Tidak Valid" class="bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 px-2 py-1 rounded-lg border border-rose-500/30 transition-all font-semibold flex items-center gap-1 text-[10px]">
                                             <i class="fa-solid fa-xmark"></i> Tidak Valid
                                         </button>
-                                        <button onclick="hapusData('pembayaran_pendaftaran', '${key}')" title="Hapus Data" class="bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 p-1 rounded-lg border border-slate-700 transition-all">
+                                        <button data-key="${esc(key)}" onclick="hapusData('pembayaran_pendaftaran', this.dataset.key)" title="Arsipkan data" class="bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 p-1 rounded-lg border border-slate-700 transition-all">
                                             <i class="fa-solid fa-trash-can text-xs"></i>
                                         </button>
                                     </div>
                                 </div>
                             </td>
                         </tr>
-                    `;
+                    `);
                 });
-            });
+            }, readError);
         }
 
         function konfirmasiPembayaran(key, status) {
@@ -782,10 +782,10 @@
         }
 
         function hapusData(nodePath, key) {
-            if (confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-                database.ref(nodePath + '/' + key).remove()
-                    .then(() => alert("Data berhasil dihapus."))
-                    .catch((err) => alert("Gagal menghapus: " + err.message));
+            if (confirm("Apakah kamu yakin ingin mengarsipkan data ini?")) {
+                database.ref(nodePath + '/' + key + '/arsip').set(true)
+                    .then(() => alert("Data berhasil diarsipkan."))
+                    .catch((err) => alert("Gagal mengarsipkan: " + err.message));
             }
         }
 
@@ -802,15 +802,17 @@
                 const excelData = [];
                 snapshot.forEach(function(child) {
                     const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                     const key = child.key;
 
                     if (type === 'pendaftaran') {
                         excelData.push({
+                            "Status Siswa": studentState(data),
                             "Tanggal Daftar": data.tanggal_daftar || data.timestamp || "-",
                             "NISGLC": data.nisglc || data.nisgc || key,
                             "NISN": data.nisn || "-",
                             "Nama Lengkap": data.nama || data.nama_lengkap || "-",
-                            "No WA": data.whatsapp || data.no_wa || "-",
+                            "No WA": data.whatsapp || data.no_wa || data.hp || "-",
                             "Program / Kelas": data.paket_kelas || data.program || "-",
                             "Alamat": data.alamat || "-"
                         });
@@ -845,7 +847,7 @@
                 const workbook = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
                 XLSX.writeFile(workbook, `${fileNamePrefix}_${new Date().toISOString().split('T')[0]}.xlsx`);
-            });
+            }).catch(() => alert('Ekspor gagal. Periksa sesi dan koneksi.'));
         }
 
         function exportAllDataToExcel() {
@@ -861,13 +863,15 @@
                     if (snapPendaftaran.exists()) {
                         snapPendaftaran.forEach(child => {
                             const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                             const key = child.key;
                             listPendaftaran.push({
-                                "Tanggal Daftar": data.tanggal_daftar || data.timestamp || "-",
+                                "Status Siswa": studentState(data),
+                            "Tanggal Daftar": data.tanggal_daftar || data.timestamp || "-",
                                 "NISGLC": data.nisglc || data.nisgc || key,
                                 "NISN": data.nisn || "-",
                                 "Nama Lengkap": data.nama || data.nama_lengkap || "-",
-                                "No WA": data.whatsapp || data.no_wa || "-",
+                                "No WA": data.whatsapp || data.no_wa || data.hp || "-",
                                 "Program / Kelas": data.paket_kelas || data.program || "-",
                                 "Alamat": data.alamat || "-"
                             });
@@ -880,6 +884,7 @@
                     if (snapUjian.exists()) {
                         snapUjian.forEach(child => {
                             const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                             const key = child.key;
                             const nisglc = data.nisglc || data.nisgc || key;
                             let kelas = data.paket_kelas || data.program_kursus || (siswaRegisterMap[nisglc] ? siswaRegisterMap[nisglc].paket : "-");
@@ -903,6 +908,7 @@
                     if (snapPembayaran.exists()) {
                         snapPembayaran.forEach(child => {
                             const data = child.val();
+                    if (!data || data.arsip || data.phase==='active') return;
                             const key = child.key;
                             listPembayaran.push({
                                 "Tanggal Bayar": data.tanggal_bayar || data.timestamp || "-",
@@ -927,7 +933,7 @@
         }
 
         function openModal(imgSrc, title = "Pratinjau Gambar") {
-            document.getElementById('modalTitle').innerHTML = `<i class="fa-solid fa-image mr-1"></i> ${title}`;
+            document.getElementById('modalTitle').textContent = title;
             document.getElementById('modalImg').src = imgSrc;
             document.getElementById('imageModal').classList.remove('hidden');
         }
@@ -941,5 +947,7 @@
             checkAuthStatus();
         });
     </script>
+    <script src="keuangan.js"></script>
+    <script src="jadwal.js"></script>
 </body>
 </html>

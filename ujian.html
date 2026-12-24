@@ -74,33 +74,6 @@
         }
     </style>
 
-    <!-- SCRIPT PENINGKATAN KEAMANAN (ANTI-INSPECT & ANTI-DEBUGGER) -->
-    <script>
-        // 1. Blokir Klik Kanan seluruh halaman
-        document.addEventListener('contextmenu', function(e) {
-            e.preventDefault();
-        });
-
-        // 2. Blokir Shortcut keyboard F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U, Ctrl+S
-        document.addEventListener('keydown', function(e) {
-            if (
-                e.keyCode === 123 || // F12
-                (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) || // Ctrl+Shift+I / J / C
-                (e.ctrlKey && (e.keyCode === 85 || e.keyCode === 83)) // Ctrl+U / Ctrl+S
-            ) {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
-        });
-
-        // 3. Script Anti-Debugger (Freeze DevTools secara agresif jika dibuka)
-        setInterval(function() {
-            (function() {
-                return false;
-            })["constructor"]("debugger")();
-        }, 100);
-    </script>
 </head>
 <body class="bg-gradient-main min-h-screen font-sans text-slate-800 antialiased no-select">
 
@@ -196,7 +169,7 @@
         </div>
     </header>
 
-    <!-- HALAMAN CEK NISGC & PREVIEW DATA SISWA -->
+    <!-- HALAMAN CEK NISGLC & PREVIEW DATA SISWA -->
     <div id="halaman-data" class="container mx-auto px-4 py-8 max-w-xl">
         <div class="bg-dark-card/80 backdrop-blur-lg rounded-2xl shadow-card-dark shadow-glow p-8 md:p-10 text-center border-glow">
             <div class="flex justify-center mb-6">
@@ -210,11 +183,11 @@
             <p class="text-light-text font-medium text-base mb-1">Yayasan Pendidikan & Pelatihan Global Course</p>
             <div class="w-3/4 h-[1px] bg-gradient-to-r from-transparent via-accent-blue/50 to-transparent mx-auto my-4"></div>
 
-            <!-- INPUT NISGC -->
+            <!-- INPUT NISGLC -->
             <div id="boxInputNisgc" class="space-y-4 text-left mb-6">
-                <label class="block text-light-text text-sm font-semibold">Masukkan NISGC (Nomor Induk Siswa)</label>
+                <label class="block text-light-text text-sm font-semibold">Masukkan NISGLC (Nomor Induk Siswa)</label>
                 <div class="flex gap-2">
-                    <input type="text" id="nisgcInput" class="w-full px-4 py-3 bg-dark-input border-glow rounded-lg text-light-text focus:outline-none focus:ring-2 focus:ring-accent-blue/50 transition-all uppercase tracking-wider" placeholder="Masukkan NISGC">
+                    <input type="text" id="nisgcInput" class="w-full px-4 py-3 bg-dark-input border-glow rounded-lg text-light-text focus:outline-none focus:ring-2 focus:ring-accent-blue/50 transition-all uppercase tracking-wider" placeholder="Masukkan NISGLC">
                     <button id="btnCekNisgc" class="bg-accent-blue hover:bg-accent-blue/90 text-white font-semibold px-6 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap">
                         <i class="fa-solid fa-magnifying-glass"></i> Cek Data
                     </button>
@@ -228,7 +201,7 @@
                     <i class="fa-solid fa-id-card"></i> Data Peserta Terverifikasi
                 </div>
                 <div class="grid grid-cols-3 gap-1 text-sm">
-                    <span class="text-light-text/60">NISGC</span>
+                    <span class="text-light-text/60">NISGLC</span>
                     <span class="col-span-2 text-white font-bold tracking-wider" id="previewNisgc">-</span>
                 </div>
                 <div class="grid grid-cols-3 gap-1 text-sm">
@@ -324,7 +297,7 @@
             <div class="bg-dark-input/50 rounded-lg p-5 mb-8 text-left border-glow">
                 <p class="text-light-text font-bold mb-3 border-b border-slate-700 pb-2">Data Peserta Ujian</p>
                 <div class="space-y-2 text-sm text-light-text/80">
-                    <div class="flex justify-between"><span>NISGC</span><span class="font-bold text-white" id="hasilNisgc"></span></div>
+                    <div class="flex justify-between"><span>NISGLC</span><span class="font-bold text-white" id="hasilNisgc"></span></div>
                     <div class="flex justify-between"><span>Nama</span><span class="font-medium text-white" id="hasilNama"></span></div>
                     <div class="flex justify-between"><span>Program Kursus</span><span class="font-bold text-amber-400" id="hasilKursus"></span></div>
                     <div class="flex justify-between"><span>Tanggal Lahir</span><span class="font-medium text-white" id="hasilTglLahir"></span></div>
@@ -358,9 +331,8 @@
     </script>
 
     <!-- INTEGRASI FIREBASE & SYSTEM UJIAN -->
+    <script src="glc.js"></script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, push, get, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCe7o7XvCfQiMOn0dlBO20AK8IzQbz6nJw",
@@ -372,56 +344,55 @@
             appId: "1:95358874758:web:83c12f2d1cbbac3f53faa7"
         };
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
+
 
         // BANK SOAL LENGKAP DENGAN INDEKS KUNCI JAWABAN (0-3)
         const bankSoal = [
-            { id: 1, materi: "Microsoft Word", soal: "Menu yang digunakan untuk menyisipkan gambar, bentuk, atau simbol ke dalam dokumen adalah...", pilihan: ["File", "Insert / Sisipkan", "View / Tampilan", "Layout / Tata Letak"], kunci: 1 },
-            { id: 2, materi: "Microsoft Word", soal: "Kombinasi tombol papan ketik untuk membuat teks menjadi tebal adalah...", pilihan: ["Ctrl + I", "Ctrl + U", "Ctrl + B", "Ctrl + P"], kunci: 2 },
-            { id: 3, materi: "Microsoft Word", soal: "Fitur yang memungkinkan pembuatan surat massal yang dikirim ke banyak penerima sekaligus disebut...", pilihan: ["Mail Merge / Surat Gabungan", "Hyperlink", "Bookmark", "Table of Contents"], kunci: 0 },
-            { id: 4, materi: "Microsoft Word", soal: "Pengaturan ukuran kertas, orientasi halaman, dan batas tepi dokumen terdapat pada menu...", pilihan: ["Home", "Insert", "Review", "Layout / Tata Letak Halaman"], kunci: 3 },
-            { id: 5, materi: "Microsoft Word", soal: "Tampilan dokumen yang paling akurat dan sesuai dengan hasil saat dicetak adalah...", pilihan: ["Draft View", "Web View", "Print Layout / Tata Letak Cetak", "Outline View"], kunci: 2 },
-            { id: 6, materi: "Microsoft Word", soal: "Ikon bergambar kaca pembesar berfungsi untuk perintah...", pilihan: ["Cari dan Ganti kata", "Cetak Dokumen", "Simpan Dokumen", "Buka Dokumen"], kunci: 0 },
-            { id: 7, materi: "Microsoft Word", soal: "Untuk mengatur jarak spasi antar baris pada paragraf, pengaturannya terdapat di grup...", pilihan: ["Font", "Paragraph / Paragraf", "Styles", "Editing"], kunci: 1 },
-            { id: 8, materi: "Microsoft Word", soal: "Istilah untuk jenis atau bentuk tampilan huruf yang digunakan disebut...", pilihan: ["Font / Jenis Huruf", "Size / Ukuran", "Style / Gaya", "Color / Warna"], kunci: 0 },
-            { id: 9, materi: "Microsoft Word", soal: "Alat yang berfungsi menyalin format tampilan teks ke bagian lain tanpa menyalin isinya adalah...", pilihan: ["Copy Paste", "Format Painter / Pelukis Format", "Undo Redo", "Find Replace"], kunci: 1 },
-            { id: 10, materi: "Microsoft Word", soal: "Fitur untuk membagi teks menjadi beberapa kolom sejajar seperti pada koran atau majalah ada di menu...", pilihan: ["Insert > Table", "Layout > Columns / Kolom", "Review > Comment", "References"], kunci: 1 },
-            { id: 11, materi: "Microsoft Word", soal: "Tombol perintah untuk membatalkan tindakan atau perintah terakhir yang telah dilakukan adalah...", pilihan: ["Redo", "Undo / Urungkan", "Repeat", "Copy"], kunci: 1 },
-            { id: 12, materi: "Microsoft Word", soal: "Bagian isi yang muncul secara otomatis di pinggir atas setiap halaman dokumen berisi judul atau nama lembaga disebut...", pilihan: ["Footer / Catatan Kaki", "Header / Kepala Halaman", "Footnote", "Endnote"], kunci: 1 },
-            { id: 13, materi: "Microsoft Excel", soal: "Pertemuan atau perpotongan antara garis kolom dan garis baris pada lembar kerja disebut...", pilihan: ["Lembar Kerja", "Sel / Cell", "Range", "Tabel"], kunci: 1 },
-            { id: 14, materi: "Microsoft Excel", soal: "Tanda atau simbol yang wajib diketik paling awal jika akan menuliskan rumus atau fungsi adalah...", pilihan: [":", ";", "=", "@"], kunci: 2 },
-            { id: 15, materi: "Microsoft Excel", soal: "Fungsi =SUM(A1:A10) digunakan untuk menghitung...", pilihan: ["Rata-rata nilai", "Nilai tertinggi", "Jumlah total angka", "Nilai terendah"], kunci: 2 },
-            { id: 16, materi: "Microsoft Excel", soal: "Fungsi =AVERAGE(B1:B5) jika dijalankan akan menghasilkan nilai...", pilihan: ["Jumlah Keseluruhan", "Rata-rata", "Nilai Maksimum", "Nilai Minimum"], kunci: 1 },
-            { id: 17, materi: "Microsoft Excel", soal: "Bagian kolom pada lembar kerja Excel ditandai dengan penulisan...", pilihan: ["Angka 1,2,3...", "Huruf A,B,C...", "Simbol", "Gabungan Angka dan Huruf"], kunci: 1 },
-            { id: 18, materi: "Microsoft Excel", soal: "Bagian baris pada lembar kerja Excel ditandai dengan penulisan...", pilihan: ["Angka 1,2,3...", "Huruf A,B,C...", "Simbol", "Kode Khusus"], kunci: 0 },
-            { id: 19, materi: "Microsoft Excel", soal: "Fungsi =MAX(C1:C10) digunakan untuk mencari nilai...", pilihan: ["Paling Kecil", "Paling Besar", "Tengah", "Rata-rata"], kunci: 1 },
-            { id: 20, materi: "Microsoft Excel", soal: "Penulisan alamat sel yang benar dan sesuai aturan adalah...", pilihan: ["1A", "AA1A", "A1", "11A"], kunci: 2 },
-            { id: 21, materi: "Microsoft Excel", soal: "Untuk mengubah tampilan angka menjadi format mata uang lengkap dengan simbol Rp atau $ digunakan pengaturan...", pilihan: ["Number", "Currency / Mata Uang", "Date", "Text"], kunci: 1 },
-            { id: 22, materi: "Microsoft Excel", soal: "Pembuatan grafik, diagram batang, atau lingkaran untuk menyajikan data terdapat pada menu...", pilihan: ["Home", "Insert > Charts / Grafik", "Page Layout", "Formulas"], kunci: 1 },
-            { id: 23, materi: "Microsoft Excel", soal: "Rumus =IF(D5>=75,'Lulus','Tidak Lulus') merupakan contoh penerapan fungsi...", pilihan: ["Matematika", "Logika / Logika Bersyarat", "Teks", "Tanggal"], kunci: 1 },
-            { id: 24, materi: "Microsoft Excel", soal: "Ekstensi atau akhiran nama berkas standar untuk dokumen Excel versi terbaru adalah...", pilihan: [".doc", ".xlsx", ".ppt", ".pdf"], kunci: 1 },
-            { id: 25, materi: "Microsoft PowerPoint", soal: "Halaman-halaman kerja tempat kita menyusun materi presentasi disebut...", pilihan: ["Worksheet", "Slide / Slaid", "Sheet", "Page"], kunci: 1 },
-            { id: 26, materi: "Microsoft PowerPoint", soal: "Efek gerakan perpindahan yang terjadi saat kita berpindah dari satu halaman ke halaman berikutnya disebut...", pilihan: ["Animation", "Transition / Transisi", "Design", "Layout"], kunci: 1 },
-            { id: 27, materi: "Microsoft PowerPoint", soal: "Tombol cepat pada papan ketik untuk menampilkan presentasi dalam mode layar penuh adalah...", pilihan: ["F1", "F5", "F10", "Esc"], kunci: 1 },
-            { id: 28, materi: "Microsoft PowerPoint", soal: "Fitur untuk mengatur latar belakang, warna, dan bentuk agar sama persis pada semua halaman sekaligus disebut...", pilihan: ["Slide Master / Induk Slaid", "Layout", "Template", "Theme"], kunci: 0 },
-            { id: 29, materi: "Microsoft PowerPoint", soal: "Efek gerak khusus yang diberikan pada objek teks, gambar, atau bentuk di dalam satu halaman disebut...", pilihan: ["Transition", "Animation / Animasi", "Effect", "Motion"], kunci: 1 },
-            { id: 30, materi: "Microsoft PowerPoint", soal: "Untuk menambahkan kotak agar bisa mengetik tulisan di sembarang tempat pada halaman, kita gunakan perintah...", pilihan: ["Insert > Text Box / Kotak Teks", "Design > Background", "Transitions", "Review"], kunci: 0 },
-            { id: 31, materi: "Microsoft PowerPoint", soal: "Tombol pada papan ketik untuk mengakhiri tampilan layar penuh saat sedang berlangsung presentasi adalah...", pilihan: ["Ctrl + End", "Alt + F4", "Esc", "Backspace"], kunci: 2 },
-            { id: 32, materi: "Microsoft PowerPoint", soal: "Susunan tata letak standar yang mengatur posisi judul, isi, dan gambar pada halaman disebut...", pilihan: ["Design", "Layout / Tata Letak", "Theme", "Background"], kunci: 1 },
-            { id: 33, materi: "Microsoft PowerPoint", soal: "Untuk menyisipkan grafik atau diagram visual data yang lengkap, digunakan menu...", pilihan: ["Insert > Chart / Grafik", "Insert > Picture", "Insert > Shape", "Insert > SmartArt"], kunci: 0 },
-            { id: 34, materi: "Microsoft PowerPoint", soal: "Kolom tempat menuliskan keterangan tambahan yang hanya bisa dibaca pembicara namun tidak muncul di layar audiens disebut...", pilihan: ["Header", "Footer", "Notes / Catatan", "Comment"], kunci: 2 },
-            { id: 35, materi: "Microsoft PowerPoint", soal: "Tampilan yang paling mudah digunakan untuk mengubah urutan atau memindahkan posisi halaman adalah...", pilihan: ["Normal View", "Slide Sorter / Pengurut Slaid", "Reading View", "Slide Show"], kunci: 1 },
-            { id: 36, materi: "Microsoft PowerPoint", soal: "Kumpulan pengaturan warna, jenis huruf, dan efek yang diterapkan sekaligus ke seluruh presentasi disebut...", pilihan: ["Design > Themes / Tema", "Home > Font", "Insert > Shape", "Review > Language"], kunci: 0 },
-            { id: 37, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat keras komputer yang berfungsi sebagai otak atau pusat pengolahan data utama disebut...", pilihan: ["RAM", "Harddisk", "CPU / Prosesor", "Monitor"], kunci: 2 },
-            { id: 38, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat lunak utama yang berfungsi menghubungkan pengguna dengan perangkat keras dan mengatur kerja komputer adalah...", pilihan: ["Perangkat Aplikasi", "Sistem Operasi", "Bahasa Pemrograman", "Program Utilitas"], kunci: 1 },
-            { id: 39, materi: "Dasar Pengoperasian Komputer", soal: "Jenis memori sementara yang isinya akan hilang otomatis jika komputer dimatikan atau listrik padam adalah...", pilihan: ["ROM", "RAM", "Harddisk", "Flashdisk"], kunci: 1 },
-            { id: 40, materi: "Dasar Pengoperasian Komputer", soal: "Sistem operasi yang paling umum, banyak digunakan, dan mudah pengoperasiannya untuk komputer pribadi saat ini adalah...", pilihan: ["Linux", "Unix", "Microsoft Windows", "Mac OS"], kunci: 2 },
-            { id: 41, materi: "Dasar Pengoperasian Komputer", soal: "Pusat pengaturan utama untuk mengubah tampilan layar, jaringan, akun pengguna, dan perangkat tambahan ada di...", pilihan: ["Control Panel / Pengaturan", "File Explorer", "Recycle Bin", "Task Manager"], kunci: 0 },
-            { id: 42, materi: "Dasar Pengoperasian Komputer", soal: "Tempat penyimpanan sementara berkas-berkas yang sudah dihapus pengguna namun belum hilang permanen disebut...", pilihan: ["My Document", "Recycle Bin / Tong Sampah", "Desktop", "Downloads"], kunci: 1 },
-            { id: 43, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat keras keluaran yang berfungsi menampilkan hasil pengolahan data berupa teks, gambar, atau video agar bisa dilihat mata adalah...", pilihan: ["Printer", "Keyboard", "Monitor / Layar", "Mouse"], kunci: 2 },
-            { id: 44, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat penyimpanan data yang berukuran kecil, mudah dibawa, dan dicolokkan ke port USB disebut...", pilihan: ["Harddisk Internal", "RAM", "Processor", "Flashdisk / Harddisk Eksternal"], kunci: 3 },
-            { id: 45, materi: "Dasar Pengoperasian Komputer", soal: "Urutan langkah yang benar dan aman untuk mematikan komputer agar sistem tidak rusak adalah...", pilihan: ["Cabut langsung kabel listrik -> Matikan Monitor", "Start -> Power -> Shut Down -> Tunggu mati -> Cabut kabel", "Tekan tombol Power CPU terus menerus", "Matikan Monitor -> Cabut kabel CPU"], kunci: 1 }
+            { id: 1, materi: "Microsoft Word", soal: "Menu yang digunakan untuk menyisipkan gambar, bentuk, atau simbol ke dalam dokumen adalah...", pilihan: ["File", "Insert / Sisipkan", "View / Tampilan", "Layout / Tata Letak"] },
+            { id: 2, materi: "Microsoft Word", soal: "Kombinasi tombol papan ketik untuk membuat teks menjadi tebal adalah...", pilihan: ["Ctrl + I", "Ctrl + U", "Ctrl + B", "Ctrl + P"] },
+            { id: 3, materi: "Microsoft Word", soal: "Fitur yang memungkinkan pembuatan surat massal yang dikirim ke banyak penerima sekaligus disebut...", pilihan: ["Mail Merge / Surat Gabungan", "Hyperlink", "Bookmark", "Table of Contents"] },
+            { id: 4, materi: "Microsoft Word", soal: "Pengaturan ukuran kertas, orientasi halaman, dan batas tepi dokumen terdapat pada menu...", pilihan: ["Home", "Insert", "Review", "Layout / Tata Letak Halaman"] },
+            { id: 5, materi: "Microsoft Word", soal: "Tampilan dokumen yang paling akurat dan sesuai dengan hasil saat dicetak adalah...", pilihan: ["Draft View", "Web View", "Print Layout / Tata Letak Cetak", "Outline View"] },
+            { id: 6, materi: "Microsoft Word", soal: "Ikon bergambar kaca pembesar berfungsi untuk perintah...", pilihan: ["Cari dan Ganti kata", "Cetak Dokumen", "Simpan Dokumen", "Buka Dokumen"] },
+            { id: 7, materi: "Microsoft Word", soal: "Untuk mengatur jarak spasi antar baris pada paragraf, pengaturannya terdapat di grup...", pilihan: ["Font", "Paragraph / Paragraf", "Styles", "Editing"] },
+            { id: 8, materi: "Microsoft Word", soal: "Istilah untuk jenis atau bentuk tampilan huruf yang digunakan disebut...", pilihan: ["Font / Jenis Huruf", "Size / Ukuran", "Style / Gaya", "Color / Warna"] },
+            { id: 9, materi: "Microsoft Word", soal: "Alat yang berfungsi menyalin format tampilan teks ke bagian lain tanpa menyalin isinya adalah...", pilihan: ["Copy Paste", "Format Painter / Pelukis Format", "Undo Redo", "Find Replace"] },
+            { id: 10, materi: "Microsoft Word", soal: "Fitur untuk membagi teks menjadi beberapa kolom sejajar seperti pada koran atau majalah ada di menu...", pilihan: ["Insert > Table", "Layout > Columns / Kolom", "Review > Comment", "References"] },
+            { id: 11, materi: "Microsoft Word", soal: "Tombol perintah untuk membatalkan tindakan atau perintah terakhir yang telah dilakukan adalah...", pilihan: ["Redo", "Undo / Urungkan", "Repeat", "Copy"] },
+            { id: 12, materi: "Microsoft Word", soal: "Bagian isi yang muncul secara otomatis di pinggir atas setiap halaman dokumen berisi judul atau nama lembaga disebut...", pilihan: ["Footer / Catatan Kaki", "Header / Kepala Halaman", "Footnote", "Endnote"] },
+            { id: 13, materi: "Microsoft Excel", soal: "Pertemuan atau perpotongan antara garis kolom dan garis baris pada lembar kerja disebut...", pilihan: ["Lembar Kerja", "Sel / Cell", "Range", "Tabel"] },
+            { id: 14, materi: "Microsoft Excel", soal: "Tanda atau simbol yang wajib diketik paling awal jika akan menuliskan rumus atau fungsi adalah...", pilihan: [":", ";", "=", "@"] },
+            { id: 15, materi: "Microsoft Excel", soal: "Fungsi =SUM(A1:A10) digunakan untuk menghitung...", pilihan: ["Rata-rata nilai", "Nilai tertinggi", "Jumlah total angka", "Nilai terendah"] },
+            { id: 16, materi: "Microsoft Excel", soal: "Fungsi =AVERAGE(B1:B5) jika dijalankan akan menghasilkan nilai...", pilihan: ["Jumlah Keseluruhan", "Rata-rata", "Nilai Maksimum", "Nilai Minimum"] },
+            { id: 17, materi: "Microsoft Excel", soal: "Bagian kolom pada lembar kerja Excel ditandai dengan penulisan...", pilihan: ["Angka 1,2,3...", "Huruf A,B,C...", "Simbol", "Gabungan Angka dan Huruf"] },
+            { id: 18, materi: "Microsoft Excel", soal: "Bagian baris pada lembar kerja Excel ditandai dengan penulisan...", pilihan: ["Angka 1,2,3...", "Huruf A,B,C...", "Simbol", "Kode Khusus"] },
+            { id: 19, materi: "Microsoft Excel", soal: "Fungsi =MAX(C1:C10) digunakan untuk mencari nilai...", pilihan: ["Paling Kecil", "Paling Besar", "Tengah", "Rata-rata"] },
+            { id: 20, materi: "Microsoft Excel", soal: "Penulisan alamat sel yang benar dan sesuai aturan adalah...", pilihan: ["1A", "AA1A", "A1", "11A"] },
+            { id: 21, materi: "Microsoft Excel", soal: "Untuk mengubah tampilan angka menjadi format mata uang lengkap dengan simbol Rp atau $ digunakan pengaturan...", pilihan: ["Number", "Currency / Mata Uang", "Date", "Text"] },
+            { id: 22, materi: "Microsoft Excel", soal: "Pembuatan grafik, diagram batang, atau lingkaran untuk menyajikan data terdapat pada menu...", pilihan: ["Home", "Insert > Charts / Grafik", "Page Layout", "Formulas"] },
+            { id: 23, materi: "Microsoft Excel", soal: "Rumus =IF(D5>=75,'Lulus','Tidak Lulus') merupakan contoh penerapan fungsi...", pilihan: ["Matematika", "Logika / Logika Bersyarat", "Teks", "Tanggal"] },
+            { id: 24, materi: "Microsoft Excel", soal: "Ekstensi atau akhiran nama berkas standar untuk dokumen Excel versi terbaru adalah...", pilihan: [".doc", ".xlsx", ".ppt", ".pdf"] },
+            { id: 25, materi: "Microsoft PowerPoint", soal: "Halaman-halaman kerja tempat kita menyusun materi presentasi disebut...", pilihan: ["Worksheet", "Slide / Slaid", "Sheet", "Page"] },
+            { id: 26, materi: "Microsoft PowerPoint", soal: "Efek gerakan perpindahan yang terjadi saat kita berpindah dari satu halaman ke halaman berikutnya disebut...", pilihan: ["Animation", "Transition / Transisi", "Design", "Layout"] },
+            { id: 27, materi: "Microsoft PowerPoint", soal: "Tombol cepat pada papan ketik untuk menampilkan presentasi dalam mode layar penuh adalah...", pilihan: ["F1", "F5", "F10", "Esc"] },
+            { id: 28, materi: "Microsoft PowerPoint", soal: "Fitur untuk mengatur latar belakang, warna, dan bentuk agar sama persis pada semua halaman sekaligus disebut...", pilihan: ["Slide Master / Induk Slaid", "Layout", "Template", "Theme"] },
+            { id: 29, materi: "Microsoft PowerPoint", soal: "Efek gerak khusus yang diberikan pada objek teks, gambar, atau bentuk di dalam satu halaman disebut...", pilihan: ["Transition", "Animation / Animasi", "Effect", "Motion"] },
+            { id: 30, materi: "Microsoft PowerPoint", soal: "Untuk menambahkan kotak agar bisa mengetik tulisan di sembarang tempat pada halaman, kita gunakan perintah...", pilihan: ["Insert > Text Box / Kotak Teks", "Design > Background", "Transitions", "Review"] },
+            { id: 31, materi: "Microsoft PowerPoint", soal: "Tombol pada papan ketik untuk mengakhiri tampilan layar penuh saat sedang berlangsung presentasi adalah...", pilihan: ["Ctrl + End", "Alt + F4", "Esc", "Backspace"] },
+            { id: 32, materi: "Microsoft PowerPoint", soal: "Susunan tata letak standar yang mengatur posisi judul, isi, dan gambar pada halaman disebut...", pilihan: ["Design", "Layout / Tata Letak", "Theme", "Background"] },
+            { id: 33, materi: "Microsoft PowerPoint", soal: "Untuk menyisipkan grafik atau diagram visual data yang lengkap, digunakan menu...", pilihan: ["Insert > Chart / Grafik", "Insert > Picture", "Insert > Shape", "Insert > SmartArt"] },
+            { id: 34, materi: "Microsoft PowerPoint", soal: "Kolom tempat menuliskan keterangan tambahan yang hanya bisa dibaca pembicara namun tidak muncul di layar audiens disebut...", pilihan: ["Header", "Footer", "Notes / Catatan", "Comment"] },
+            { id: 35, materi: "Microsoft PowerPoint", soal: "Tampilan yang paling mudah digunakan untuk mengubah urutan atau memindahkan posisi halaman adalah...", pilihan: ["Normal View", "Slide Sorter / Pengurut Slaid", "Reading View", "Slide Show"] },
+            { id: 36, materi: "Microsoft PowerPoint", soal: "Kumpulan pengaturan warna, jenis huruf, dan efek yang diterapkan sekaligus ke seluruh presentasi disebut...", pilihan: ["Design > Themes / Tema", "Home > Font", "Insert > Shape", "Review > Language"] },
+            { id: 37, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat keras komputer yang berfungsi sebagai otak atau pusat pengolahan data utama disebut...", pilihan: ["RAM", "Harddisk", "CPU / Prosesor", "Monitor"] },
+            { id: 38, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat lunak utama yang berfungsi menghubungkan pengguna dengan perangkat keras dan mengatur kerja komputer adalah...", pilihan: ["Perangkat Aplikasi", "Sistem Operasi", "Bahasa Pemrograman", "Program Utilitas"] },
+            { id: 39, materi: "Dasar Pengoperasian Komputer", soal: "Jenis memori sementara yang isinya akan hilang otomatis jika komputer dimatikan atau listrik padam adalah...", pilihan: ["ROM", "RAM", "Harddisk", "Flashdisk"] },
+            { id: 40, materi: "Dasar Pengoperasian Komputer", soal: "Sistem operasi yang paling umum, banyak digunakan, dan mudah pengoperasiannya untuk komputer pribadi saat ini adalah...", pilihan: ["Linux", "Unix", "Microsoft Windows", "Mac OS"] },
+            { id: 41, materi: "Dasar Pengoperasian Komputer", soal: "Pusat pengaturan utama untuk mengubah tampilan layar, jaringan, akun pengguna, dan perangkat tambahan ada di...", pilihan: ["Control Panel / Pengaturan", "File Explorer", "Recycle Bin", "Task Manager"] },
+            { id: 42, materi: "Dasar Pengoperasian Komputer", soal: "Tempat penyimpanan sementara berkas-berkas yang sudah dihapus pengguna namun belum hilang permanen disebut...", pilihan: ["My Document", "Recycle Bin / Tong Sampah", "Desktop", "Downloads"] },
+            { id: 43, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat keras keluaran yang berfungsi menampilkan hasil pengolahan data berupa teks, gambar, atau video agar bisa dilihat mata adalah...", pilihan: ["Printer", "Keyboard", "Monitor / Layar", "Mouse"] },
+            { id: 44, materi: "Dasar Pengoperasian Komputer", soal: "Perangkat penyimpanan data yang berukuran kecil, mudah dibawa, dan dicolokkan ke port USB disebut...", pilihan: ["Harddisk Internal", "RAM", "Processor", "Flashdisk / Harddisk Eksternal"] },
+            { id: 45, materi: "Dasar Pengoperasian Komputer", soal: "Urutan langkah yang benar dan aman untuk mematikan komputer agar sistem tidak rusak adalah...", pilihan: ["Cabut langsung kabel listrik -> Matikan Monitor", "Start -> Power -> Shut Down -> Tunggu mati -> Cabut kabel", "Tekan tombol Power CPU terus menerus", "Matikan Monitor -> Cabut kabel CPU"] }
         ];
 
         let daftarSoal = [], jawaban = Array(45).fill(null), raguState = Array(45).fill(false);
@@ -442,71 +413,46 @@
         btnCekNisgc.addEventListener('click', cekDataNisgc);
         nisgcInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') cekDataNisgc(); });
 
+        let verification = 0;
+        for (const input of [nisgcInput]) input.addEventListener('input', () => {
+            verification++; resetPreviewSiswa(); btnCekNisgc.disabled = false;
+            msgStatusNisgc.textContent = '';
+        });
         async function cekDataNisgc() {
+            const current = ++verification;
+            resetPreviewSiswa();
             const nisgc = nisgcInput.value.trim();
             if(!nisgc) {
-                tampilkanPesanNisgc("Silakan masukkan NISGC Anda terlebih dahulu!", "error");
+                tampilkanPesanNisgc("Silakan masukkan NISGLC Anda terlebih dahulu!", "error");
                 return;
             }
 
-            tampilkanPesanNisgc('<i class="fa-solid fa-spinner fa-spin mr-2"></i> Memeriksa status sistem dan data NISGC...', "info");
+            tampilkanPesanNisgc('Memeriksa status sistem dan data NISGLC...', "info");
             btnCekNisgc.disabled = true;
 
             try {
-                // 1. Cek Akses Sistem (Play / Stop dari Admin)
-                const snapStatus = await get(ref(db, 'system_status/ujian'));
-                if (snapStatus.exists() && snapStatus.val() === false) {
-                    tampilkanPesanNisgc("⚠️ Maaf, Uji Kompetensi saat ini sedang DITUTUP oleh Admin LKP Global Course.", "error");
-                    resetPreviewSiswa();
-                    btnCekNisgc.disabled = false;
-                    return;
-                }
-
-                // 2. Cek Apakah NISGC sudah pernah Ujian
-                const hasilRef = ref(db, 'hasil_ujian');
-                const qHasil = query(hasilRef, orderByChild('nisgc'), equalTo(nisgc));
-                const snapHasil = await get(qHasil);
-
-                if(snapHasil.exists()) {
-                    tampilkanPesanNisgc("⚠️ NISGC ini SUDAH PERNAH mengikuti ujian! Ujian hanya dapat dikerjakan 1 kali.", "error");
-                    resetPreviewSiswa();
-                    btnCekNisgc.disabled = false;
-                    return;
-                }
-
-                // 3. Cari Data Siswa di Node 'pendaftaran_siswa'
-                const qSiswa = query(ref(db, 'pendaftaran_siswa'), orderByChild('nisgc'), equalTo(nisgc));
-                const snapQuery = await get(qSiswa);
-
-                if(snapQuery.exists()){
-                    const val = snapQuery.val();
-                    const key = Object.keys(val)[0];
-                    const studentData = val[key];
-
-                    dataUser = {
-                        nisgc: studentData.nisgc || nisgc,
-                        nama: studentData.nama || studentData.nama_lengkap || "-",
-                        kursus: studentData.paket_kelas || studentData.program || studentData.kursus || "-",
-                        tglLahir: studentData.tgl_lahir || studentData.tanggal_lahir || studentData.ttl || "-"
-                    };
-
+                const {student,resume} = await glc('exam-check',{code:nisgc,});
+                if (current !== verification) return;
+                if (student) {
+                    dataUser = {nisgc:student.nisglc, nama:student.nama, kursus:student.program, tglLahir:student.tgl_lahir};
                     document.getElementById('previewNisgc').innerText = dataUser.nisgc;
                     document.getElementById('previewNama').innerText = dataUser.nama;
                     document.getElementById('previewKursus').innerText = dataUser.kursus;
                     document.getElementById('previewTglLahir').innerText = dataUser.tglLahir;
 
                     cardSiswaFound.classList.remove('hidden');
-                    tampilkanPesanNisgc("✅ Data ditemukan! Silakan klik 'MULAI UJIAN SEKARANG'.", "success");
+                    tampilkanPesanNisgc(resume?'Sesi ditemukan. Waktu tetap berjalan.':"✅ Data ditemukan! Silakan klik 'MULAI UJIAN SEKARANG'.", "success");
 
+                    btnMulai.textContent=resume?'LANJUTKAN UJIAN':'MULAI UJIAN SEKARANG';
                     btnMulai.disabled = false;
                     btnMulai.className = "w-full bg-accent-blue hover:bg-accent-blue/90 text-white font-semibold py-3.5 px-6 rounded-lg shadow-glow transition-all transform hover:scale-[1.01] active:scale-[0.98]";
                 } else {
-                    tampilkanPesanNisgc("❌ Data NISGC tidak ditemukan! Pastikan NISGC benar atau hubungi Admin.", "error");
+                    tampilkanPesanNisgc("❌ Data NISGLC tidak ditemukan! Pastikan NISGLC benar atau hubungi Admin.", "error");
                     resetPreviewSiswa();
                 }
             } catch(err) {
-                console.error(err);
-                tampilkanPesanNisgc("Gagal terhubung ke database. Periksa koneksi internet Anda.", "error");
+                if (current !== verification) return;
+                tampilkanPesanNisgc(err.message, 'error');
                 resetPreviewSiswa();
             } finally {
                 btnCekNisgc.disabled = false;
@@ -522,7 +468,7 @@
             } else {
                 msgStatusNisgc.classList.add('bg-blue-500/10', 'text-blue-400', 'border-blue-500/30');
             }
-            msgStatusNisgc.innerHTML = pesan;
+            msgStatusNisgc.textContent = pesan;
         }
 
         function resetPreviewSiswa() {
@@ -532,16 +478,52 @@
             dataUser = null;
         }
 
-        btnMulai.addEventListener('click', () => {
-            if(!dataUser) return alert("Silakan cek NISGC Anda terlebih dahulu!");
-
-            daftarSoal = [...bankSoal].sort(() => Math.random() - 0.5);
+        let session, endTime, pending=Promise.resolve(), identity, changeId=0, dirty=false;
+        const syncInfo=document.createElement('small');
+        document.getElementById('waktuMundur').parentElement.after(syncInfo);
+        function draft(){
+            const answers=Array(45).fill(null);
+            daftarSoal.forEach((soal,i)=>{answers[soal.id-1]=jawaban[i]??null;});
+            return {...identity,answers,flags:[...raguState],position:aktif,violations:kecuranganCount};
+        }
+        function checkpoint(){
+            if(!sedangUjian) return;
+            const payload=draft(), batch=++changeId; dirty=true;
+            syncInfo.textContent='Menyimpan…';
+            pending=pending.then(async()=>{
+                if(batch!==changeId)return;
+                const r=await glc('exam-save',{...payload,session:session.session,revision:session.revision});
+                session.revision=r.revision;
+                if(batch===changeId){dirty=false;syncInfo.textContent='Tersimpan';}
+            }).catch(err=>{
+                syncInfo.textContent=err.message;
+                if(err.status===409 && sedangUjian){
+                    sedangUjian=false; clearInterval(timer);
+                    alert(err.message); location.reload();
+                }
+            });
+        }
+        window.addEventListener('online',()=>{if(dirty)checkpoint();});
+        btnMulai.addEventListener('click', async () => {
+            if(!dataUser || btnMulai.disabled) return;
+            btnMulai.disabled=true;
+            const checked=dataUser;
+            identity={code:checked.nisgc,};
+            const requestTime=performance.now();
+            try {session=await glc('exam-start',identity);}
+            catch(err){tampilkanPesanNisgc(err.message,'error');btnMulai.disabled=false;return;}
+            if(checked!==dataUser) return;
+            endTime=performance.now()+session.deadline-session.serverTime-(performance.now()-requestTime)/2;
+            daftarSoal=session.order.map(i=>bankSoal[i]);
+            jawaban=daftarSoal.map(q=>session.answers[q.id-1]);
+            raguState=session.flags;
+            kecuranganCount=session.violations;
             elData.classList.add('hidden'); 
             elUjian.classList.remove('hidden');
             sedangUjian = true;
 
             buatNavigasi(); 
-            tampilkanSoal(0); 
+            tampilkanSoal(session.position); 
             mulaiWaktu();
         });
 
@@ -587,7 +569,7 @@
                 const d = document.createElement('div'); 
                 d.className = `p-4 rounded-lg border-glow cursor-pointer transition-all ${jawaban[nomor]===idx?'bg-accent-blue/20 border-accent-blue shadow-glow':'bg-dark-input/40 hover:bg-dark-input/70'}`;
                 d.innerHTML = `<div class="flex items-center gap-3 text-light-text"><div class="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${jawaban[nomor]===idx?'border-neon-blue bg-neon-blue/20':'border-gray-500'}">${jawaban[nomor]===idx?'<div class="w-2 h-2 rounded-full bg-neon-blue"></div>':''}</div><span>${teks}</span></div>`;
-                d.onclick = ()=>{ jawaban[nomor]=idx; tampilkanSoal(nomor); }; 
+                d.onclick = ()=>{ jawaban[nomor]=idx; checkpoint(); tampilkanSoal(nomor); }; 
                 wadah.appendChild(d);
             });
             
@@ -600,19 +582,19 @@
         }
 
         chkRagu.addEventListener('change', (e) => {
-            raguState[aktif] = e.target.checked;
+            raguState[aktif] = e.target.checked; checkpoint();
             perbaruiNav();
         });
         
         function mulaiWaktu(){
-            timer = setInterval(()=>{ 
-                waktu--; 
+            const tick=()=>{
+                waktu=Math.max(0,Math.ceil((endTime-performance.now())/1000)); 
                 const m=('0'+Math.floor(waktu/60)).slice(-2); 
                 const d=('0'+(waktu%60)).slice(-2); 
                 document.getElementById('waktuMundur').innerText = `${m}:${d}`;
                 if(waktu<=300) document.getElementById('waktuMundur').parentElement.classList.add('bg-red-500/20','text-red-300','animate-pulse');
                 if(waktu<=0) { clearInterval(timer); alert("Waktu Habis!"); akhiri(); }
-            },1000);
+            };timer=setInterval(tick,1000);tick();
         }
         
         document.getElementById('btnSebelumnya').addEventListener('click',()=>{if(aktif>0) tampilkanSoal(aktif-1);});
@@ -623,7 +605,7 @@
         let kecuranganCount = 0;
         document.addEventListener('visibilitychange', () => {
             if (sedangUjian && document.hidden) {
-                kecuranganCount++;
+                kecuranganCount++; if(kecuranganCount<3) checkpoint();
                 alert(`PERINGATAN KECURANGAN (${kecuranganCount}/3)!\nAnda terdeteksi berpindah halaman/tab. Jangan tinggalkan halaman ujian!`);
                 if (kecuranganCount >= 3) {
                     alert("Batas percobaan pelanggaran terlampaui. Ujian dihentikan dan jawaban dikirim otomatis.");
@@ -632,8 +614,8 @@
             }
         });
 
-        document.addEventListener('copy', e => e.preventDefault());
-        document.addEventListener('paste', e => e.preventDefault());
+        document.addEventListener('copy', e => { if (sedangUjian) e.preventDefault(); });
+        document.addEventListener('paste', e => { if (sedangUjian) e.preventDefault(); });
 
         window.addEventListener('beforeunload', (e) => {
             if(sedangUjian) {
@@ -644,6 +626,7 @@
 
         // PROSES AKHIRI UJIAN & PERHITUNGAN SKOR OTOMATIS
         async function akhiri(){
+            if (!sedangUjian) return;
             sedangUjian = false;
             clearInterval(timer); 
             elUjian.classList.add('hidden'); 
@@ -662,53 +645,23 @@
             judul.innerText='UJIAN SELESAI'; 
             judul.className='text-2xl font-bold mb-4 text-white';
 
-            // HITUNG BENAR, SALAH, DAN SKOR
-            let benarCount = 0;
-            let totalSoal = daftarSoal.length;
-            let lembarJawabanSiswa = Array(totalSoal).fill(null);
-
-            daftarSoal.forEach((soalObj, idx) => {
-                const originalIndex = soalObj.id - 1;
-                const userChoice = jawaban[idx];
-                lembarJawabanSiswa[originalIndex] = userChoice;
-
-                if (userChoice !== null && userChoice === soalObj.kunci) {
-                    benarCount++;
-                }
-            });
-
-            let salahCount = totalSoal - benarCount;
-            let calculatedScore = Math.round((benarCount / totalSoal) * 100);
-            let statusLulus = calculatedScore >= 70 ? "LULUS" : "TIDAK LULUS";
-
-            const dataUjian = {
-                nisgc: dataUser.nisgc,
-                nama_siswa: dataUser.nama,
-                nama: dataUser.nama,
-                paket_kelas: dataUser.kursus,
-                program_kursus: dataUser.kursus,
-                tgl_lahir: dataUser.tglLahir,
-                skor: calculatedScore,
-                benar: benarCount,
-                salah: salahCount,
-                total_soal: totalSoal,
-                status: statusLulus,
-                jawaban_siswa: lembarJawabanSiswa,
-                waktu_ujian: new Date().toLocaleString('id-ID'),
-                pelanggaran_tab: kecuranganCount
-            };
-
+            await pending;
+            await kirimJawaban({...draft(),session:session.session,revision:session.revision});
+        }
+        async function kirimJawaban(payload) {
+            statusKirim.textContent = 'Sedang mengirim jawaban…';
             try {
-                const ujianRef = ref(db, 'hasil_ujian');
-                const newUjianRef = push(ujianRef); 
-                await set(newUjianRef, dataUjian);
-
+                const result=await glc('exam',payload);
+                if(result.expired){statusKirim.textContent='Waktu habis. Hasil memakai jawaban terakhir yang tersimpan di server.';return;}
                 statusKirim.className = 'bg-green-500/10 text-green-400 p-4 rounded-xl mb-8 border border-green-500/20 text-sm';
                 statusKirim.innerHTML = '<i class="fa-solid fa-circle-check text-base mr-2"></i> <b>BERHASIL TERKIRIM!</b> Lembar jawaban Anda telah tersimpan di sistem. Hasil kelulusan dapat dipantau oleh Admin LKP Global Course.';
             } catch(err) {
                 statusKirim.className = 'bg-red-500/10 text-red-400 p-4 rounded-xl mb-8 border border-red-500/20 text-sm';
-                statusKirim.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-base mr-2"></i> <b>GAGAL MENGIRIM!</b> Terjadi kendala jaringan. Silakan hubungi Admin.';
-                console.error("Firebase Error: ", err);
+                statusKirim.textContent = err.message + ' ';
+                const retry = document.createElement('button');
+                retry.textContent = 'Kirim ulang';
+                retry.onclick = () => kirimJawaban(payload);
+                statusKirim.appendChild(retry);
             }
         }
     </script>
