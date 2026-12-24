@@ -86,7 +86,10 @@
             .adminShell main>div:not(#tabContentRingkasan),#tabContentRingkasan .card-tech{padding:14px}
             #adminContent .adminHead{padding:14px}
         }
-    @media(min-width:901px){.mobileClose{display:none}}</style>
+    @media(min-width:901px){.mobileClose{display:none}}.sumlist{max-height:185px;overflow:auto;margin-top:10px;color:#cbd5e1}
+        .sumline{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #273750;padding:10px 2px}
+        .sumline strong{color:#7dd3fc}.sumline small{white-space:nowrap}
+    </style>
 </head>
 <body class="bg-tech min-h-screen font-sans text-slate-100 flex flex-col justify-center">
 
@@ -170,6 +173,15 @@
               </nav>
               <main>
               <div id="tabContentRingkasan" class="space-y-5">
+            <section class="card-tech ledger rounded-2xl p-5">
+                <h2 class="text-sm font-bold text-sky-300 mb-4" id="dayTitle">Hari ini</h2>
+                <div class="grid gap-3 md:grid-cols-2">
+                    <div class="tile"><button onclick="switchTab('jadwal')">Jadwal kursus hari ini →</button><div class="sumlist" id="todaySlots">Memuat…</div></div>
+                    <div class="tile"><div class="wrap"><button onclick="switchTab('registrasi')">Pendaftar hari ini →</button><strong id="newCount" class="text-emerald-300"></strong></div><div class="sumlist" id="newList">Memuat…</div></div>
+                    <div class="tile"><button onclick="switchTab('jadwal')">Jumlah siswa per kelas →</button><div class="sumlist" id="byClass">Memuat…</div></div>
+                    <div class="tile"><button onclick="switchTab('ujian')">Kelulusan ujian →</button><div class="text-3xl font-bold text-emerald-300 mt-3" id="rateValue">…</div><div class="rounded-full bg-slate-700 h-2 my-3"><div id="rateBar" class="h-2 rounded-full bg-emerald-400" style="width:0"></div></div><small id="rateNote">Memuat…</small></div>
+                </div>
+            </section>
             <!-- TOP CARDS CONTROL & EXPORT -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
@@ -517,7 +529,7 @@
                 }
             }, readError);
 
-            initLedger(); initSparkAdmin();
+            initLedger(); initSparkAdmin(); startDay();
             loadRegistrasiData();
             loadPembayaranData();
             loadHasilUjianData();
@@ -560,6 +572,7 @@
                 tbody.innerHTML = '';
                 siswaRegisterMap = Object.create(null);
                 registrasiDataStore = Object.create(null);
+                dailyRegistrations();
 
                 if (!snapshot.exists()) {
                     tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-500">Belum ada data pendaftaran siswa.</td></tr>`; refreshLedger();
@@ -627,6 +640,7 @@
                 });
 
                 refreshLedger();
+                dailyRegistrations();
                 if (lastExamSnapshot) renderExams(lastExamSnapshot);
             }, readError);
         }
@@ -680,6 +694,31 @@
                 });
         }
 
+        function showPassRate(pass,total){
+            const percent=total?(100*pass/total).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'—';
+            el('rateValue').textContent=percent;
+            el('rateNote').textContent=total?pass+' dari '+total+' ujian selesai dinyatakan lulus':'Belum ada hasil ujian';
+            el('rateBar').style.width=(total?100*pass/total:0)+'%';
+        }
+        function dailyRegistrations(){
+            const date=today();
+            el('dayTitle').textContent=new Date(date+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'})+' · WIB';
+            if(!studentsSnapshot)return;
+            const list=registered().filter(r=>examDate({timestamp:r.terdaftarPada||r.tanggal_daftar||r.timestamp})===date);
+            el('newCount').textContent=list.length+' siswa';
+            el('newList').innerHTML=list.map(r=>'<div class="sumline"><span>'+esc(r.nama||r.nama_lengkap||'–')+'</span><small>'+esc(codeOf(r))+'</small></div>').join('')||'Belum ada pendaftar hari ini.';
+        }
+        function startDay(){
+            let date=today();
+            dailyRegistrations();
+            const refresh=()=>{
+                if(today()!==date){
+                    date=today();dailyRegistrations();window.refreshScheduleSummary?.();
+                }
+            };
+            setInterval(refresh,30000);
+            document.addEventListener('visibilitychange',refresh);
+        }
         let lastExamSnapshot = null;
         function examDate(r){
             const t=String(r.finishedAt||r.waktu_ujian||r.waktu||r.tanggal||r.timestamp||'').trim();
@@ -700,7 +739,7 @@
         function renderExams(snapshot) {
             const tbody = document.getElementById('ujianTableBody');
                 tbody.innerHTML = '';
-                const day=el('examDay').value; el('examCount').textContent='0 hasil';
+                let passed=0,totalResults=0;showPassRate(0,0);const day=el('examDay').value; el('examCount').textContent='0 hasil';
                 if (!snapshot.exists()) {
                     tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">Belum ada data hasil ujian.</td></tr>`;
                     return;
@@ -709,7 +748,7 @@
                 snapshot.forEach(function(child) {
                     const data = child.val();
                     if (!data || data.arsip || data.phase==='active') return;
-                    if(day && examDate(data)!==day)return;
+
                     const key = child.key;
 
                     const waktu = data.finishedAt ? new Date(Number(data.finishedAt)).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : data.waktu_ujian || data.waktu || data.tanggal || data.timestamp || '-';
@@ -754,6 +793,9 @@
                     }
 
                     const isLulus = String(status).toUpperCase().includes('LULUS') && !String(status).toUpperCase().includes('TIDAK');
+                    totalResults++;
+                    if(isLulus)passed++;
+                    if(day && examDate(data)!==day)return;
                     const badgeClass = isLulus ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
 
                     tbody.insertAdjacentHTML('beforeend', `
@@ -783,6 +825,7 @@
                         </tr>
                     `);
                 });
+                showPassRate(passed,totalResults);
                 el('examCount').textContent=tbody.rows.length+' hasil';
                 if(!tbody.rows.length)tbody.innerHTML='<tr><td colspan="8" class="text-center py-8 text-slate-400">Tidak ada hasil ujian untuk pilihan ini.</td></tr>';
         }
@@ -1033,6 +1076,6 @@
         });
     </script>
     <script src="keuangan.js?v=20261224-4"></script>
-    <script src="jadwal.js"></script>
+    <script src="jadwal.js?v=20261224-6"></script>
 </body>
 </html>
