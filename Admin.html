@@ -89,7 +89,7 @@
                     </div>
                 </div>
 
-                <div id="loginError" class="hidden text-rose-400 text-xs font-medium text-center bg-rose-500/10 p-2 rounded-lg border border-rose-500/20">
+                <div id="loginError" role="alert" class="hidden text-rose-400 text-xs font-medium text-center bg-rose-500/10 p-2 rounded-lg border border-rose-500/20">
                     <i class="fa-solid fa-triangle-exclamation mr-1"></i> Login gagal atau akun belum memiliki hak admin.
                 </div>
 
@@ -363,21 +363,43 @@
     <script src="admin-db.js"></script>
     <script src="operasi.js"></script>
     <script>
+        function loginNotice(message, error) {
+            const box=document.getElementById('loginError');
+            const code=String(error?.code||'');
+            box.textContent=message+(/^(auth\/[a-z-]+|PERMISSION_DENIED|TIMEOUT)$/i.test(code)?' ('+code+')':'');
+            box.classList.remove('hidden');
+        }
+        function sessionFailure(e){
+            loginNotice('Sesi Firebase gagal disiapkan. Periksa admin-db.js dan izin penyimpanan browser.',e);
+        }
         let panelActive = false;
         async function checkAuthStatus() {
             try { for (const key of ['savedAdminPass','savedAdminUser','adminLoggedIn']) localStorage.removeItem(key); } catch {}
             await Spark.ready;
             firebase.auth().onIdTokenChanged(async user => {
-                let allowed=false;
-                try { allowed=user && user.uid===Spark.admin && (await adminCall('admin-session',{})).ok; }
-                catch { allowed=false; }
+                let allowed=false, reason='Akun ini tidak memiliki UID admin.', failure;
+                if(user && user.uid===Spark.admin){
+                    let timer;
+                    try {
+                        const timeout=new Promise((_,reject)=>{
+                            timer=setTimeout(()=>reject({code:'TIMEOUT'}),15000);
+                        });
+                        allowed=(await Promise.race([Spark.get('identitas_v1/ready'),timeout]))===true;
+                        reason='Indeks identitas_v1 belum siap. Periksa nilai ready di Firebase.';
+                    } catch(e) {
+                        failure=e;
+                        reason=/permission.denied/i.test(e.code||e.message)
+                            ? 'Login berhasil, tetapi Firebase Rules menolak akses indeks admin.'
+                            : 'Login berhasil, tetapi database tidak dapat dihubungi. Periksa koneksi.';
+                    } finally { clearTimeout(timer); }
+                }
                 if(user!==firebase.auth().currentUser) return;
                 document.getElementById('loginScreen').classList.toggle('hidden',!!allowed);
                 document.getElementById('adminContent').classList.toggle('hidden',!allowed);
                 if (allowed && !panelActive) { panelActive = true; initFirebaseAndData(); }
                 if (!allowed && panelActive) { panelActive=false; firebase.database().goOffline(); document.getElementById('adminContent').replaceChildren(); location.reload(); return; }
                 if (user && !allowed) {
-                    document.getElementById('loginError').classList.remove('hidden');
+                    loginNotice(reason,failure);
                     await firebase.auth().signOut();
                 }
             });
@@ -388,9 +410,21 @@
             const pass = document.getElementById('loginPass');
             err.classList.add('hidden');
             try {
-                await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+                try { await Spark.ready; } catch(e){ sessionFailure(e); return; }
                 await firebase.auth().signInWithEmailAndPassword(document.getElementById('loginUser').value.trim(),pass.value);
-            } catch { err.classList.remove('hidden'); }
+            } catch (e) {
+                const messages={
+                    'auth/invalid-email':'Periksa format email.',
+                    'auth/network-request-failed':'Koneksi ke Firebase gagal.',
+                    'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu sebelum mencoba lagi.',
+                    'auth/operation-not-allowed':'Login email dan sandi belum diaktifkan.',
+                    'auth/invalid-api-key':'Periksa API key Firebase di admin-db.js.',
+                    'auth/user-disabled':'Akun ini dinonaktifkan.'
+                };
+                if (/^auth\/(wrong-password|user-not-found|invalid-credential|invalid-login-credentials)$/.test(e.code)||/INVALID_LOGIN_CREDENTIALS/.test(e.message))
+                    loginNotice('Firebase menolak kombinasi email dan sandi. Periksa email admin dan ketik sandi baru tanpa isi otomatis.');
+                else loginNotice(messages[e.code]||'Autentikasi Firebase gagal.',e);
+            }
             finally { pass.value = ''; }
         }
         async function handleLogout() {
@@ -944,7 +978,7 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            checkAuthStatus();
+            checkAuthStatus().catch(sessionFailure);
         });
     </script>
     <script src="keuangan.js"></script>
