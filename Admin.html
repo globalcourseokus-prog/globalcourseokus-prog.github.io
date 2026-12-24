@@ -53,7 +53,40 @@
         .ledger label,.ledger label input,.ledger label select {display:block;width:100%;margin:6px 0}
         .ledger .wrap {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
         .ledger .tile {background:#101e33;padding:14px;border-radius:12px;min-width:0;overflow-wrap:anywhere}
-    </style>
+            #adminContent{width:100%;padding:clamp(10px,2vw,28px)}
+        .adminShell{display:grid;grid-template-columns:214px minmax(0,1fr);gap:20px;align-items:start}
+        #adminNav{position:sticky;top:16px;padding:10px;display:grid;gap:5px}
+        #adminNav button,.menuSwitch{display:flex;align-items:center;gap:10px;color:#bdcce1;padding:13px 10px;font-size:13px;text-align:left;font-weight:600;border:1px solid transparent;border-radius:10px}
+        #adminNav button:hover,.menuSwitch:hover{background:#1b304c}
+        #adminNav i{width:18px;text-align:center}
+        .menuSwitch{display:none}
+        .adminShell main{min-width:0}
+        .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px;font-size:13px}
+        .bar button,.bar select,.bar input{border-radius:9px;padding:9px 12px;border:1px solid #354963;background:#132338;color:#e2e8f0;color-scheme:dark}
+        .bar button:hover{background:#17436a}
+        #bulkSave{background:#0369a1;color:white;font-weight:600}
+        .bar button:disabled{opacity:.45;cursor:not-allowed}
+        #tabContentRegistrasi input[type=checkbox]{width:16px;height:16px;accent-color:#0ea5e9;vertical-align:middle;cursor:pointer;margin-right:10px}
+        .studentState{font-weight:700;font-size:12px}
+        #adminContent [data-state="AKTIF"]{color:#4ade80}
+        #adminContent [data-state="BERHENTI"]{color:#ff7474}
+        #adminContent [data-state="CALON SISWA"]{color:#fde047}
+        #adminContent [data-state="TAMAT"]{color:#60a5fa}
+        #adminContent option{background:#132338;color:#e2e8f0}
+        #adminContent tr[hidden]{display:none!important}
+        #registrasiTableBody tr.chosen{background:#0c3854}
+        #tabContentRegistrasi th,#ujianTableBody td{white-space:nowrap}
+        #dashboard .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px}
+        @media(max-width:900px){
+            .adminShell{display:block}
+            .menuSwitch{display:flex;width:100%;margin-bottom:12px}
+            #adminNav{display:none;position:fixed;inset:0 auto 0 0;width:min(280px,90vw);z-index:60;background:#0c162a;align-content:start;overflow:auto;border-radius:0}
+            #adminNav.open{display:grid}
+            #navShade:not([hidden]){display:block;position:fixed;inset:0;background:#020617a8;z-index:55}
+            .adminShell main>div:not(#tabContentRingkasan),#tabContentRingkasan .card-tech{padding:14px}
+            #adminContent .adminHead{padding:14px}
+        }
+    @media(min-width:901px){.mobileClose{display:none}}</style>
 </head>
 <body class="bg-tech min-h-screen font-sans text-slate-100 flex flex-col justify-center">
 
@@ -102,10 +135,10 @@
 
     <!-- PANEL ADMIN UTAMA -->
     <div id="adminContent" class="hidden min-h-screen p-4 sm:p-6 lg:p-8">
-        <div class="max-w-7xl mx-auto space-y-6">
+        <div class="max-w-[1680px] mx-auto space-y-5">
             
             <!-- HEADER ADMIN -->
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/80 p-6 rounded-2xl border border-slate-800 shadow-xl">
+            <div class="adminHead flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/80 p-6 rounded-2xl border border-slate-800 shadow-xl">
                 <div class="flex items-center space-x-3">
                     <img src="Logo Global.png" alt="Logo LKP Global Course" class="h-12 w-auto" onerror="this.src='https://placehold.co/100x100/0f172a/38bdf8?text=LKP'">
                     <div>
@@ -123,6 +156,20 @@
                 </div>
             </div>
 
+            <div class="adminShell">
+              <button class="menuSwitch card-tech" id="navToggle" aria-controls="adminNav" aria-expanded="false" onclick="showNav(true)"><i class="fa-solid fa-bars"></i> Menu admin <span id="currentPage" class="ml-auto text-sky-300">Ringkasan</span></button>
+              <div id="navShade" hidden onclick="showNav(false)"></div>
+              <nav id="adminNav" class="card-tech rounded-2xl" aria-label="Menu admin">
+                <div class="flex items-center justify-between px-3 py-2 text-xs uppercase tracking-widest text-slate-400">Menu admin<span class="mobileClose"><button id="navClose" aria-label="Tutup menu" onclick="showNav(false)">✕</button></span></div>
+                <button id="tabBtnRingkasan" aria-controls="tabContentRingkasan" aria-current="page" class="tab-btn-active" onclick="switchTab('ringkasan')"><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Ringkasan</button>
+                <button id="tabBtnRegistrasi" aria-controls="tabContentRegistrasi" aria-current="false" class="" onclick="switchTab('registrasi')"><i class="fa-solid fa-users" aria-hidden="true"></i>Data Registrasi Siswa</button>
+                <button id="tabBtnJadwal" aria-controls="tabContentJadwal" aria-current="false" class="" onclick="switchTab('jadwal')"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>Jadwal Kursus</button>
+                <button id="tabBtnKeuangan" aria-controls="tabContentKeuangan" aria-current="false" class="" onclick="switchTab('keuangan')"><i class="fa-solid fa-coins" aria-hidden="true"></i>Pembayaran Siswa</button>
+                <button id="tabBtnUjian" aria-controls="tabContentUjian" aria-current="false" class="" onclick="switchTab('ujian')"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>Hasil Ujian</button>
+                <button id="tabBtnPembayaran" aria-controls="tabContentPembayaran" aria-current="false" class="" onclick="switchTab('pembayaran')"><i class="fa-solid fa-wallet" aria-hidden="true"></i>Data Pembayaran</button>
+              </nav>
+              <main>
+              <div id="tabContentRingkasan" class="space-y-5">
             <!-- TOP CARDS CONTROL & EXPORT -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
@@ -178,21 +225,7 @@
             </div>
 
             <div id="dashboard" class="ledger card-tech rounded-2xl p-5">Memuat ringkasan…</div>
-            <!-- NAVIGATION TABS -->
-            <div class="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
-                <button id="tabBtnJadwal" onclick="switchTab('jadwal')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 whitespace-nowrap">Jadwal Kursus</button>
-                <button id="tabBtnKeuangan" onclick="switchTab('keuangan')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 whitespace-nowrap"><i class="fa-solid fa-coins"></i> Pembayaran Siswa</button>
-                <button id="tabBtnUjian" onclick="switchTab('ujian')" class="tab-btn-active px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-graduation-cap"></i> Hasil Ujian
-                </button>
-                <button id="tabBtnRegistrasi" onclick="switchTab('registrasi')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-user-plus"></i> Data Registrasi Siswa
-                </button>
-                <button id="tabBtnPembayaran" onclick="switchTab('pembayaran')" class="px-5 py-2.5 rounded-xl font-semibold text-xs text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-wallet"></i> Data Pembayaran
-                </button>
-            </div>
-
+              </div>
             <!-- CONTAINER TAB 1: HASIL UJIAN -->
             <div id="tabContentJadwal" class="ledger card-tech rounded-2xl p-5 hidden">
                 <h3 class="font-bold text-sky-400 text-base">Jadwal Kursus</h3>
@@ -213,10 +246,11 @@
                 <div id="accounts" class="mt-4"></div>
                 <dialog id="cashDialog"><form id="cashForm"></form></dialog>
             </div>
-            <div id="tabContentUjian" class="card-tech rounded-2xl p-6 shadow-2xl">
+            <div id="tabContentUjian" class="hidden card-tech rounded-2xl p-6 shadow-2xl">
                 <h3 class="text-base font-bold text-sky-400 mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-graduation-cap"></i> Data Hasil Uji Kompetensi Siswa
                 </h3>
+                <div class="bar"><label for="examDay">Tanggal ujian (WIB)</label><input type="date" id="examDay"><button id="allDays">Semua tanggal</button><span id="examCount" role="status" class="text-sky-300"></span></div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
@@ -241,16 +275,22 @@
                 <h3 class="text-base font-bold text-emerald-400 mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-users"></i> Data Pendaftaran / Registrasi Siswa
                 </h3>
-                <select id="statusFilter" aria-label="Filter status siswa"><option value="">Semua status</option><option>AKTIF</option><option>TAMAT</option><option>BERHENTI</option><option>Belum ditentukan</option></select>
+                <div class="bar">
+                    <select id="statusFilter" aria-label="Filter status siswa"><option value="">Semua status</option><option data-state="AKTIF">AKTIF</option><option data-state="TAMAT">TAMAT</option><option data-state="BERHENTI">BERHENTI</option><option data-state="CALON SISWA">CALON SISWA</option><option>Belum ditentukan</option></select>
+                    <span id="pickCount" class="text-sky-300" aria-live="polite">0 dipilih</span>
+                    <select id="bulkState" aria-label="Status baru"><option value="">Pilih status baru</option><option data-state="AKTIF">AKTIF</option><option data-state="TAMAT">TAMAT</option><option data-state="BERHENTI">BERHENTI</option><option data-state="CALON SISWA">CALON SISWA</option></select>
+                    <button id="bulkSave" disabled>Terapkan</button><button id="clearPick" disabled>Batal pilih</button>
+                </div>
+                <p id="bulkInfo" role="status" class="text-xs text-slate-300 mb-3"></p>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                                <th>No.</th><th>Status</th><th class="py-3 px-4 text-center">FOTO</th>
+                                <th>No.</th><th class="py-3 px-4"><label><input type="checkbox" id="pickAll" disabled>Nama lengkap</label></th><th>Status</th><th class="py-3 px-4 text-center">FOTO</th>
                                 <th class="py-3 px-4">TANGGAL</th>
                                 <th class="py-3 px-4">NISGLC</th>
                                 <th class="py-3 px-4">NISN</th>
-                                <th class="py-3 px-4">NAMA LENGKAP</th>
+                                
                                 <th class="py-3 px-4">NO. WA / HP</th>
                                 <th class="py-3 px-4">TEMPAT, TGL LAHIR</th>
                                 <th class="py-3 px-4">PROGRAM / KELAS</th>
@@ -289,6 +329,8 @@
                 </div>
             </div>
 
+              </main>
+            </div>
         </div>
     </div>
 
@@ -361,7 +403,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
     <script src="admin-db.js"></script>
-    <script src="operasi.js"></script>
+    <script src="operasi.js?v=20261224-4"></script>
     <script>
         function loginNotice(message, error) {
             const box=document.getElementById('loginError');
@@ -481,32 +523,24 @@
             loadHasilUjianData();
         }
 
+        function showNav(open){
+            el('adminNav').classList.toggle('open',open);
+            el('navShade').hidden=!open;
+            el('navToggle').setAttribute('aria-expanded',String(open));
+            if(open)el('navClose').focus();
+            else if(el('navToggle').offsetWidth)el('navToggle').focus();
+        }
+        document.addEventListener('keydown',e=>{if(e.key==='Escape' && !el('navShade').hidden)showNav(false)});
         function switchTab(tabName) {
-            for(const k of ['Jadwal']){
-                const on=tabName===k.toLowerCase();
-                document.getElementById('tabContent'+k).classList.toggle('hidden',!on);
-                document.getElementById('tabBtn'+k).classList.toggle('tab-btn-active',on);
+            for(const k of ['Ringkasan','Jadwal','Keuangan','Ujian','Registrasi','Pembayaran']){
+                const on=tabName===k.toLowerCase(), btn=el('tabBtn'+k);
+                el('tabContent'+k).classList.toggle('hidden',!on);
+                btn.classList.toggle('tab-btn-active',on);
+                btn.setAttribute('aria-current',on?'page':'false');
+                if(on)el('currentPage').textContent=btn.textContent.trim();
             }
-            document.getElementById('tabContentKeuangan').classList.toggle('hidden',tabName!=='keuangan');
-            document.getElementById('tabBtnKeuangan').classList.toggle('tab-btn-active',tabName==='keuangan');
-            document.getElementById('tabContentUjian').classList.add('hidden');
-            document.getElementById('tabContentRegistrasi').classList.add('hidden');
-            document.getElementById('tabContentPembayaran').classList.add('hidden');
-
-            document.getElementById('tabBtnUjian').classList.remove('tab-btn-active');
-            document.getElementById('tabBtnRegistrasi').classList.remove('tab-btn-active');
-            document.getElementById('tabBtnPembayaran').classList.remove('tab-btn-active');
-
-            if (tabName === 'ujian') {
-                document.getElementById('tabContentUjian').classList.remove('hidden');
-                document.getElementById('tabBtnUjian').classList.add('tab-btn-active');
-            } else if (tabName === 'registrasi') {
-                document.getElementById('tabContentRegistrasi').classList.remove('hidden');
-                document.getElementById('tabBtnRegistrasi').classList.add('tab-btn-active');
-            } else if (tabName === 'pembayaran') {
-                document.getElementById('tabContentPembayaran').classList.remove('hidden');
-                document.getElementById('tabBtnPembayaran').classList.add('tab-btn-active');
-            }
+            showNav(false);
+            window.scrollTo(0,0);
         }
 
         function toggleSystemAccess(feature) {
@@ -557,7 +591,8 @@
 
                     tbody.insertAdjacentHTML('beforeend', `
                         <tr class="hover:bg-slate-800/50 transition-colors">
-                            <td class="serial"></td><td><select aria-label="Status siswa" class="studentState" data-id="${esc(key)}"></select></td>
+                            <td class="serial"></td>
+                            <td class="py-3 px-4 whitespace-nowrap font-semibold"><label><input type="checkbox" class="pickStudent" data-id="${esc(key)}" disabled>${esc(nama)}</label></td><td><select aria-label="Status siswa" class="studentState" data-id="${esc(key)}"></select></td>
                             <td class="py-3.5 px-4 text-center">
                                 ${foto ? `
                                     <img src="${esc(foto)}" alt="Foto ${esc(nama)}" onclick="openModal(this.src,this.alt)" class="w-10 h-10 object-cover rounded-full border border-sky-400 cursor-pointer hover:scale-110 transition-transform mx-auto shadow">
@@ -570,7 +605,7 @@
                             <td class="py-3.5 px-4 text-slate-400 font-mono whitespace-nowrap">${esc(tanggal)}</td>
                             <td class="py-3.5 px-4 font-mono font-bold text-sky-400 whitespace-nowrap">${esc(nisglc)}</td>
                             <td class="py-3.5 px-4 font-mono text-slate-300 font-medium whitespace-nowrap">${esc(nisn)}</td>
-                            <td class="py-3.5 px-4 font-semibold text-white whitespace-nowrap">${esc(nama)}</td>
+                            
                             <td class="py-3.5 px-4 text-emerald-400 font-mono whitespace-nowrap">
                                 ${wa !== '-' ? `<a href="https://wa.me/${wa.toString().replace(/[^0-9]/g, '')}" target="_blank" class="hover:underline flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-emerald-400"></i> ${esc(wa)}</a>` : '-'}
                             </td>
@@ -646,13 +681,26 @@
         }
 
         let lastExamSnapshot = null;
+        function examDate(r){
+            const t=String(r.finishedAt||r.waktu_ujian||r.waktu||r.tanggal||r.timestamp||'').trim();
+            if(/^\d{10}(?:\d{3})?$/.test(t)||/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:?\d\d)$/i.test(t)){
+                const ms=/^\d+$/.test(t)?Number(t)*(t.length===10?1000:1):Date.parse(t);
+                if(Number.isFinite(ms))return new Date(ms+25200000).toISOString().slice(0,10);
+            }
+            const m=t.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\b/);
+            if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+            return t.match(/^\d{4}-\d\d-\d\d/)?.[0]||'';
+        }
         function loadHasilUjianData() {
+            el('examDay').onchange=()=>{if(lastExamSnapshot)renderExams(lastExamSnapshot)};
+            el('allDays').onclick=()=>{el('examDay').value='';el('examDay').onchange()};
             database.ref('hasil_ujian').on('value', snapshot => { lastExamSnapshot = snapshot; renderExams(snapshot);  }, readError);
         }
         function readError() { alert('Data admin gagal dimuat. Periksa sesi dan koneksi.'); }
         function renderExams(snapshot) {
             const tbody = document.getElementById('ujianTableBody');
                 tbody.innerHTML = '';
+                const day=el('examDay').value; el('examCount').textContent='0 hasil';
                 if (!snapshot.exists()) {
                     tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">Belum ada data hasil ujian.</td></tr>`;
                     return;
@@ -661,9 +709,10 @@
                 snapshot.forEach(function(child) {
                     const data = child.val();
                     if (!data || data.arsip || data.phase==='active') return;
+                    if(day && examDate(data)!==day)return;
                     const key = child.key;
 
-                    const waktu = data.waktu_ujian || data.waktu || data.tanggal || data.timestamp || '-';
+                    const waktu = data.finishedAt ? new Date(Number(data.finishedAt)).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : data.waktu_ujian || data.waktu || data.tanggal || data.timestamp || '-';
                     const nisglc = data.nisglc || data.nisgc || key;
 
                     let nama = data.nama_siswa || data.nama || data.nama_lengkap;
@@ -734,6 +783,8 @@
                         </tr>
                     `);
                 });
+                el('examCount').textContent=tbody.rows.length+' hasil';
+                if(!tbody.rows.length)tbody.innerHTML='<tr><td colspan="8" class="text-center py-8 text-slate-400">Tidak ada hasil ujian untuk pilihan ini.</td></tr>';
         }
 
         function loadPembayaranData() {
@@ -981,7 +1032,7 @@
             checkAuthStatus().catch(sessionFailure);
         });
     </script>
-    <script src="keuangan.js"></script>
+    <script src="keuangan.js?v=20261224-4"></script>
     <script src="jadwal.js"></script>
 </body>
 </html>

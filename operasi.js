@@ -9,7 +9,7 @@ const validDate=v=>{
 };
 const nameKey=(name,dob)=>hash(JSON.stringify([name.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('id-ID'),dob]));
 const reject=(message='Data transaksi tidak valid.',code=400)=>{throw new ClientError(code,message)};
-const states=['AKTIF','TAMAT','BERHENTI'];
+const states=['AKTIF','TAMAT','BERHENTI','CALON SISWA'];
 const money=n=>Number.isSafeInteger(n)&&n>0&&n<=100000000000;
 function field(v,max){
   if(typeof v!=='string'||v.length>max||/[\x00-\x1f]/.test(v)) reject();

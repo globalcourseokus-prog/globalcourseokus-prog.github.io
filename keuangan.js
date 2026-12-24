@@ -3,7 +3,7 @@ let accountsData={},studentsSnapshot,loadedCash=false;
 const el=id=>document.getElementById(id);
 const codeOf=r=>r.nisglc||r.nisgc||r.code||'';
 const keyOf=r=>'s_'+String(codeOf(r)).toLowerCase().replace(/[^a-z0-9]/g,'');
-const states=['AKTIF','TAMAT','BERHENTI'];
+const states=['AKTIF','TAMAT','BERHENTI','CALON SISWA'];
 const studentState=r=>{
   const value=accountsData[keyOf(r)]?.state||r.statusAwal||r.status_siswa||r.status;
   return states.includes(value)?value:'Belum ditentukan';
@@ -15,9 +15,74 @@ const adminCall=async(action,data)=>glc(action,data,await firebase.auth().curren
 const post=(r,op,fields={})=>adminCall('finance',{code:codeOf(r),rev:r.rev||0,op,...fields});
 const registered=()=>Object.values(registrasiDataStore);
 const label=r=>(r.nama||r.nama_lengkap||'-')+' · '+codeOf(r);
+const picked=new Set();
+let saving=false;
+function updatePick(){
+  const boxes=[...document.querySelectorAll('.pickStudent')];
+  const visible=new Set(boxes.filter(c=>!c.closest('tr').hidden).map(c=>c.dataset.id));
+  for(const id of picked)if(!visible.has(id))picked.delete(id);
+  for(const c of boxes){
+    c.checked=picked.has(c.dataset.id);
+    c.disabled=saving||!loadedCash;
+    c.closest('tr').classList.toggle('chosen',c.checked);
+  }
+  const n=picked.size,all=el('pickAll');
+  all.disabled=saving||!visible.size||!loadedCash;
+  all.checked=n>0&&n===visible.size;
+  all.indeterminate=n>0&&n<visible.size;
+  el('pickCount').textContent=n+' dari '+visible.size+' dipilih';
+  el('clearPick').disabled=saving||!n;
+  el('bulkSave').disabled=saving||!n||!states.includes(el('bulkState').value);
+  for(const c of document.querySelectorAll('.studentState,#bulkState,#statusFilter')){
+    c.disabled=saving||!loadedCash;
+    c.dataset.state=c.value;
+  }
+}
+async function savePicked(){
+  const state=el('bulkState').value;
+  if(saving||!loadedCash||!states.includes(state))return;
+  updatePick();
+  const jobs=[...picked].map(id=>{
+    const r=registrasiDataStore[id],a=accountsData[keyOf(r)];
+    return {id,code:codeOf(r),rev:a?.rev||0,unchanged:studentState(r)===state};
+  });
+  const changes=jobs.filter(j=>!j.unchanged);
+  if(!changes.length){el('bulkInfo').textContent='Semua siswa pilihan sudah berstatus '+state+'.';return;}
+  const warning=state==='AKTIF'?'':' Siswa akan keluar dari daftar angsuran aktif. Riwayat pembayaran tetap tersimpan.';
+  if(!confirm('Ubah status '+changes.length+' siswa menjadi '+state+'?'+warning))return;
+  saving=true;updatePick();
+  const failed=[];
+  try{
+    for(const [i,j] of changes.entries()){
+      el('bulkInfo').textContent='Menyimpan '+(i+1)+' dari '+changes.length+'…';
+      try{
+        if(!j.code||codeOf(registrasiDataStore[j.id]||{})!==j.code)throw Error('Data siswa berubah.');
+        await post(j,'status',{state});
+      }catch(e){failed.push(j.code+' — '+e.message);}
+    }
+  }finally{
+    saving=false;picked.clear();el('bulkState').value='';refreshLedger();
+  }
+  el('bulkInfo').textContent=(changes.length-failed.length)+' berhasil diubah · '+(jobs.length-changes.length)+' sudah sesuai · '+failed.length+' gagal.';
+  if(failed.length)alert('Periksa siswa berikut sebelum mencoba kembali.\n'+failed.join('\n'));
+}
 function initLedger(){
   database.ref('keuangan').on('value',snap=>{accountsData=snap.val()||{};loadedCash=true;refreshLedger();},readError);
-  el('statusFilter').onchange=refreshLedger;
+  el('statusFilter').onchange=()=>{picked.clear();refreshLedger()};
+  el('pickAll').onchange=e=>{
+    picked.clear();
+    if(e.target.checked)for(const c of document.querySelectorAll('.pickStudent'))if(!c.closest('tr').hidden)picked.add(c.dataset.id);
+    updatePick();
+  };
+  el('registrasiTableBody').addEventListener('change',e=>{
+    const c=e.target;
+    if(!c.matches('.pickStudent')||saving)return;
+    if(c.checked)picked.add(c.dataset.id);else picked.delete(c.dataset.id);
+    updatePick();
+  });
+  el('bulkState').onchange=updatePick;
+  el('clearPick').onclick=()=>{picked.clear();updatePick()};
+  el('bulkSave').onclick=savePicked;
   el('findBill').oninput=el('monthBill').onchange=renderBills;
   el('clearBill').onclick=()=>{el('monthBill').value='';renderBills();};
   el('importOne').onclick=()=>importStudents(false);
@@ -34,16 +99,16 @@ function refreshLedger(){
     const tr=select.closest('tr'),filter=el('statusFilter').value;
     tr.hidden=!!filter&&filter!==state;
     if(!tr.hidden)tr.querySelector('.serial').textContent=++serial;
-    select.innerHTML='<option disabled>Belum ditentukan</option>'+states.map(x=>'<option>'+x+'</option>').join('');
+    select.innerHTML='<option disabled>Belum ditentukan</option>'+states.map(x=>'<option data-state="'+x+'">'+x+'</option>').join('');
     select.value=state;
     select.onchange=async()=>{
       const next=select.value;
       select.value=state;
-      if(!confirm('Ubah status '+label(r)+' menjadi '+next+'?'))return;
+      if(saving||!confirm('Ubah status '+label(r)+' menjadi '+next+'?'+(a.included&&next!=='AKTIF'?' Siswa akan keluar dari daftar angsuran aktif. Riwayat tetap tersimpan.':'')))return;
       try{await post(a,'status',{state:next});}catch(e){alert(e.message);}
     };
   }
-  dashboardView();renderBills();
+  updatePick();dashboardView();renderBills();
 }
 function monthOf(r){
   if(r.terdaftarPada)return new Date(r.terdaftarPada+25200000).toISOString().slice(0,7);
@@ -69,7 +134,7 @@ function dashboardView(){
     return `<div class="tile"><b>${title}</b>${months.map(m=>`<div class="flex items-center gap-3 mt-2 text-xs"><span>${m}</span><div class="flex-1 bg-slate-800 rounded"><div class="bg-sky-400 h-2 rounded" style="width:${100*(series[m]||0)/max}%"></div></div>${format(series[m]||0)}</div>`).join('')}</div>`;
   }
   const tiles=[...states.map(x=>[x==='TAMAT'?'Alumni / tamat':x,students.filter(r=>studentState(r)===x).length]),['Pendapatan '+month,rp(cash[month]||0)],['Total tunggakan',rp(debt)]];
-  el('dashboard').innerHTML=`<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">${tiles.map(([k,v])=>`<div class="tile"><small>${k}</small><strong class="text-lg text-sky-300">${v}</strong></div>`).join('')}</div>
+  el('dashboard').innerHTML=`<div class="stats">${tiles.map(([k,v])=>`<div class="tile"><small data-state="${k==='Alumni / tamat'?'TAMAT':k}">${k}</small><strong class="text-lg text-sky-300">${v}</strong></div>`).join('')}</div>
   <p class="my-3">Kas bulan ini · Pendaftaran ${rp(summary.pendaftaran)} · Bulanan ${rp(summary.bulanan)} · Status belum ditentukan ${students.filter(r=>!states.includes(studentState(r))).length}</p>
   <div class="grid md:grid-cols-2 gap-3">${chart('Siswa baru per bulan',growth,String)}${chart('Pendapatan per bulan',cash,rp)}</div>`;
 }
