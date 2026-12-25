@@ -1,4 +1,27 @@
 'use strict';
+window.courseLedger=(()=>{
+  function slots(a){
+    const arr=Array.from({length:4},()=>({legacy:0,manual:0,dates:[]}));
+    let monthly=0;
+    for(const [k,b] of Object.entries(a.bills||{}).sort((x,y)=>String(x[1].period||'').localeCompare(String(y[1].period||''))||x[0].localeCompare(y[0]))){
+      const slot=b.kind==='pendaftaran'?0:Math.min(3,++monthly);
+      for(const t of Object.values(b.payments||{})){
+        arr[slot].legacy+=t.amount;
+        if(t.amount>0&&t.date)arr[slot].dates.push(t.date);
+      }
+    }
+    for(const t of Object.values(a.courseReceipts||{})){
+      if(!arr[t.slot])continue;
+      arr[t.slot].manual+=t.amount;
+      if(t.amount>0&&t.date)arr[t.slot].dates.push(t.date);
+    }
+    return arr.map(x=>({...x,total:x.legacy+x.manual,dates:[...new Set(x.dates)].sort()}));
+  }
+  const total=a=>slots(a).reduce((n,x)=>n+x.total,0);
+  const oldFee=a=>Object.values(a.bills||{}).reduce((n,b)=>n+b.total,0);
+  const fee=(a,settings)=>a.included?(settings?.total||oldFee(a)||null):(a.closedFee||oldFee(a)||null);
+  return {slots,total,oldFee,fee};
+})();
 (()=>{
 const {get,transaction,hash,canonical,fail,now,admin}=Spark;
 const db={get,transaction};
@@ -37,6 +60,7 @@ async function finance(db,p,uid){
   const row=typeof id==='string'?await db.get('pendaftaran_siswa/'+id):null;
   if(id && (!row||canonical(row.nisglc||row.nisgc)!==key)) reject('Identitas perlu diperiksa.',409);
   const name=row?.nama||row?.nama_lengkap;
+  const config=['status','remove','courseEdit','courseCorrect'].includes(op)?await db.get('keuangan/_kursus'):null;
   return db.transaction('keuangan/s_'+key,old=>{
     if(!old && !row && op!=='manual') reject('Siswa tidak ditemukan.',404);
     if(old && (old.id||null)!==(id||null)) reject('Relasi identitas perlu diperiksa.',409);
@@ -48,10 +72,47 @@ async function finance(db,p,uid){
     if(op==='status'){
       if(!states.includes(p.state)||row?.arsip) reject();
       event.from=state||'-'; event.to=a.state=p.state;
-      if(p.state!=='AKTIF') a.included=false;
+      if(p.state!=='AKTIF'){if(a.included&&courseLedger.fee(a,config))a.closedFee=courseLedger.fee(a,config);a.included=false;}
     }else if(op==='remove'){
       if(!a.included) reject();
+      if(courseLedger.fee(a,config))a.closedFee=courseLedger.fee(a,config);
       a.included=false;
+    }else if(op==='courseEdit'){
+      if(!a.included||row?.arsip||state!=='AKTIF')reject('Masukkan siswa aktif ke daftar dahulu.');
+      if(!money(config?.total))reject('Simpan total biaya kursus terlebih dahulu.');
+      if(!Array.isArray(p.totals)||p.totals.length!==4||!Array.isArray(p.dates)||p.dates.length!==4||p.totals.some(n=>!Number.isSafeInteger(n)||n<0||n>100000000000))reject('Nominal tidak valid.');
+      const slots=courseLedger.slots(a),before=courseLedger.total(a),requested=p.totals.reduce((n,x)=>n+x,0);
+      if(requested>config.total&&requested>before)reject('Total pembayaran melebihi biaya kursus.');
+      if(p.totals.some((n,i)=>n<slots[i].legacy))reject('Koreksi penerimaan lama melalui Rincian tagihan dan penerimaan lama.');
+      if(p.totals.every((n,i)=>n===slots[i].total))reject('Tidak ada perubahan nominal.');
+      if(p.totals.some((n,i)=>n<slots[i].total)){
+        event.reason=field(p.reason,250);
+        if(!event.reason)reject('Isi alasan koreksi nominal.');
+      }
+      a.courseReceipts??={};
+      const prev=JSON.parse(JSON.stringify(a.courseReceipts));
+      for(let i=0;i<4;i++){
+        let delta=p.totals[i]-slots[i].total;
+        if(delta>0){
+          const date=validDate(p.dates[i]);
+          a.courseReceipts['p'+(a.rev+1)+'_'+i]={slot:i,amount:delta,date};
+        }else if(delta<0){
+          for(const [ref,t] of Object.entries(a.courseReceipts).filter(([,t])=>t.slot===i).sort((x,y)=>Number(y[0].slice(1).split('_')[0])-Number(x[0].slice(1).split('_')[0]))){
+            const take=Math.min(t.amount,-delta);t.amount-=take;delta+=take;if(delta===0)break;
+          }
+          if(delta!==0)reject('Nominal koreksi tidak dapat diproses.');
+        }
+      }
+      event.before=prev;event.after=JSON.parse(JSON.stringify(a.courseReceipts));
+    }else if(op==='courseCorrect'){
+      const ref=field(p.ref,40),t=a.courseReceipts?.[ref];
+      if(!/^p[0-9]+_[0-3]$/.test(ref)||!t||!Number.isSafeInteger(p.amount)||p.amount<0||p.amount>100000000000)reject('Penerimaan tidak valid.');
+      const sum=courseLedger.total(a)-t.amount+p.amount,limit=courseLedger.fee(a,config);
+      if(p.amount>t.amount&&(!limit||sum>limit))reject('Pembayaran melebihi biaya kursus.');
+      event.reason=field(p.reason,250);if(!event.reason)reject('Isi alasan koreksi.');
+      event.ref=ref;event.before={...t};
+      a.courseReceipts[ref]={...t,amount:p.amount,date:validDate(p.date)};
+      event.after={...a.courseReceipts[ref]};
     }else if(['manual','include','invoice'].includes(op)){
       if(!old&&!row&&op==='manual') a.state='AKTIF';
       if((a.state||state)!=='AKTIF'||row?.arsip) reject('Hanya siswa aktif dapat ditagih.',409);
@@ -66,7 +127,7 @@ async function finance(db,p,uid){
         event.bill=k;event.after={...a.bills[k]};
       }else{
         if(a.included) reject('Siswa sudah masuk daftar.',409);
-        a.included=true;
+        a.included=true;delete a.closedFee;
       }
     }else{
       const k=field(p.bill,20);
@@ -143,6 +204,13 @@ async function editStudent(db,p) {
 
 window.adminOperation=async(action,p)=>{
   if(Spark.auth.currentUser?.uid!==admin)fail('Akses ditolak.');
+  if(action==='courseFee'){
+    if(!money(p.total)||!Number.isSafeInteger(p.rev)||p.rev<0)reject('Nominal tidak valid.');
+    return db.transaction('keuangan/_kursus',old=>{
+      if((old?.rev||0)!==p.rev)reject('Biaya berubah. Periksa kembali.',409);
+      return {updated:{...old,total:p.total,rev:p.rev+1,uid:admin,updatedAt:now()},result:{ok:true}};
+    });
+  }
   if(action==='finance')return finance(db,p,admin);
   if(action==='edit')return editStudent(db,p);
   fail('Operasi tidak tersedia.');

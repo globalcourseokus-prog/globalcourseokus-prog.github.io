@@ -89,6 +89,32 @@
     @media(min-width:901px){.mobileClose{display:none}}.sumlist{max-height:185px;overflow:auto;margin-top:10px;color:#cbd5e1}
         .sumline{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #273750;padding:10px 2px}
         .sumline strong{color:#7dd3fc}.sumline small{white-space:nowrap}
+    
+        #feeForm label{color:#7dd3fc}
+        #courseFee{width:175px;max-width:100%}
+        #courseTable{min-width:870px;font-size:12px}
+        #courseTable th,#courseTable td{padding:9px 8px;white-space:normal;vertical-align:top}
+        #courseTable td:nth-child(n+3):nth-child(-n+8){white-space:nowrap}
+        #courseTable td:nth-child(2){min-width:130px;overflow-wrap:anywhere}
+        #courseTable button{padding:6px 8px;font-size:11px}
+        #courseTable .paidTotal{color:#4ade80;font-weight:700}
+        #courseTable .leftTotal{font-weight:700;color:#fda4af}
+        #courseTable .leftTotal.lunas{color:#4ade80}
+        #courseTable .slotDate{font-size:11px;color:#94a3b8;white-space:normal}
+        .payPickList{max-height:30vh;overflow:auto;background:#091427;border-radius:8px;padding:8px}
+        #cashForm .payTick{display:flex;align-items:center;gap:8px;width:auto;cursor:pointer}
+        #cashForm .payTick input{width:16px;height:16px;accent-color:#0ea5e9;flex:none}
+        #paymentPrint{display:none}
+        @media print{
+          @page{size:A4 landscape;margin:10mm}
+          body.printPayment{display:block!important;background:#fff!important;color:#111!important}
+          body.printPayment > :not(#paymentPrint){display:none!important}
+          #paymentPrint{display:block;font:10pt Arial,sans-serif}
+          #paymentPrint h1{font-size:16pt;font-weight:bold}
+          #paymentPrint table{width:100%;border-collapse:collapse;margin-top:12px}
+          #paymentPrint th,#paymentPrint td{border:1px solid #aaa;padding:6px;text-align:left}
+          #paymentPrint tr{break-inside:avoid}
+        }
     </style>
 </head>
 <body class="bg-tech min-h-screen font-sans text-slate-100 flex flex-col justify-center">
@@ -247,15 +273,31 @@
             </div>
             <div id="tabContentKeuangan" class="ledger card-tech rounded-2xl p-5 hidden">
                 <h3 class="font-bold text-sky-400 text-base">Pembayaran Siswa</h3>
-                <p class="my-3 text-slate-400">Catat penerimaan satu kali setelah verifikasi. Bukti pada tab Data Pembayaran tidak otomatis masuk kas.</p>
+                <p class="my-3 text-slate-400">Catat pembayaran setelah verifikasi. Bukti transfer pada menu Data Pembayaran tidak otomatis masuk kas.</p>
+                <div class="tile mb-4">
+                    <form id="feeForm" class="wrap">
+                        <label for="courseFee" style="width:auto;font-weight:700">Total biaya kursus (pendaftaran + angsuran)</label>
+                        <input id="courseFee" type="number" min="1" max="100000000000" step="1" required placeholder="Nominal Rp" aria-label="Total biaya kursus">
+                        <button type="submit" class="primary" id="saveFee" disabled>Simpan / Update</button>
+                        <span id="feeInfo" class="text-xs text-slate-400" role="status"></span>
+                    </form>
+                </div>
                 <div class="wrap">
-                    <select id="kindBill" aria-label="Jenis pembayaran"><option value="">Semua pembayaran</option><option value="pendaftaran">Pembayaran Pendaftaran</option><option value="bulanan">Pembayaran Bulanan / Angsuran</option></select>
-                    <button class="primary" id="importOne">+ Impor aktif</button><button id="importAll">+ Semua aktif</button><button id="manual">+ Manual</button>
+                    <button class="primary" id="importOne">+ Pilih siswa aktif</button><button id="importAll">+ Semua aktif</button><button id="manual">+ Manual</button>
                     <input id="findBill" type="search" placeholder="Nama atau NISGLC" aria-label="Cari siswa">
-                    <input id="monthBill" type="month" aria-label="Periode tagihan">
-                    <button id="clearBill">Semua periode</button>
+                    <select id="payList" aria-label="Daftar pembayaran"><option value="included">Dalam daftar</option><option value="archived">Di luar daftar / riwayat</option><option value="all">Semua siswa dalam pembukuan</option></select>
+                    <button id="printBills">Cetak</button><button id="exportBills">Excel</button>
                 </div>
                 <div id="accounts" class="mt-4"></div>
+                <details class="mt-5"><summary>Rincian tagihan dan penerimaan lama</summary>
+                    <p class="mt-2 text-xs text-slate-400">Penerimaan bulanan lama diurutkan sesuai periode. Jika melebihi tiga periode, sisanya masuk Angsuran 3. Gunakan bagian ini untuk koreksi penerimaan lama.</p>
+                    <div class="wrap mt-3">
+                        <select id="kindBill" aria-label="Jenis pembayaran"><option value="">Semua pembayaran</option><option value="pendaftaran">Pembayaran Pendaftaran</option><option value="bulanan">Pembayaran Bulanan / Angsuran</option></select>
+                        <input id="monthBill" type="month" aria-label="Periode tagihan">
+                        <button id="clearBill">Semua periode</button>
+                    </div>
+                    <div id="legacyAccounts"></div>
+                </details>
                 <dialog id="cashDialog"><form id="cashForm"></form></dialog>
             </div>
             <div id="tabContentUjian" class="hidden card-tech rounded-2xl p-6 shadow-2xl">
@@ -415,7 +457,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
     <script src="admin-db.js"></script>
-    <script src="operasi.js?v=20261224-4"></script>
+    <script src="operasi.js?v=20261225-1"></script>
     <script>
         function loginNotice(message, error) {
             const box=document.getElementById('loginError');
@@ -1075,7 +1117,7 @@
             checkAuthStatus().catch(sessionFailure);
         });
     </script>
-    <script src="keuangan.js?v=20261224-4"></script>
+    <script src="keuangan.js?v=20261225-1"></script>
     <script src="jadwal.js?v=20261224-6"></script>
 </body>
 </html>

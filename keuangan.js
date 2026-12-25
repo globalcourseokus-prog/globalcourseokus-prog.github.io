@@ -1,5 +1,7 @@
 'use strict';
-let accountsData={},studentsSnapshot,loadedCash=false;
+let accountsData={},studentsSnapshot,loadedCash=false,courseSettings={},feeDirty=false,feeRevision=0,feeSaving=false;
+const slotNames=['Pendaftaran','Angsuran 1','Angsuran 2','Angsuran 3'];
+
 const el=id=>document.getElementById(id);
 const codeOf=r=>r.nisglc||r.nisgc||r.code||'';
 const keyOf=r=>'s_'+String(codeOf(r)).toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -67,7 +69,31 @@ async function savePicked(){
   if(failed.length)alert('Periksa siswa berikut sebelum mencoba kembali.\n'+failed.join('\n'));
 }
 function initLedger(){
-  database.ref('keuangan').on('value',snap=>{accountsData=snap.val()||{};loadedCash=true;refreshLedger();},readError);
+  database.ref('keuangan').on('value',snap=>{
+    const all=snap.val()||{};courseSettings=all._kursus||{};
+    accountsData=Object.fromEntries(Object.entries(all).filter(([k,a])=>k.startsWith('s_')&&a&&a.code));
+    loadedCash=true;
+    if(!feeDirty){el('courseFee').value=courseSettings.total||'';feeRevision=courseSettings.rev||0;}
+    el('feeInfo').textContent=courseSettings.total?'Tersimpan '+rp(courseSettings.total)+' per siswa dalam daftar':'Belum ditetapkan';
+    el('saveFee').disabled=feeSaving;refreshLedger();
+  },readError);
+  el('courseFee').oninput=()=>{if(!feeDirty)feeRevision=courseSettings.rev||0;feeDirty=true;};
+  el('feeForm').onsubmit=async e=>{
+    e.preventDefault();
+    const total=Number(el('courseFee').value);
+    if(!loadedCash||feeSaving||!Number.isSafeInteger(total)||total<=0||total>100000000000)return;
+    if(!confirm('Terapkan total biaya '+rp(total)+' untuk semua siswa dalam daftar? Nominal bayar lama tetap tersimpan.'))return;
+    feeSaving=true;el('saveFee').disabled=true;
+    try{
+      await adminCall('courseFee',{total,rev:feeRevision});
+      feeDirty=false;feeRevision=courseSettings.rev||0;el('courseFee').value=courseSettings.total||total;
+      el('feeInfo').textContent='Biaya berhasil disimpan.';
+    }catch(e){alert(e.message);feeDirty=false;feeRevision=courseSettings.rev||0;el('courseFee').value=courseSettings.total||'';}
+    finally{feeSaving=false;el('saveFee').disabled=false;}
+  };
+  el('payList').onchange=renderBills;
+  el('printBills').onclick=()=>paymentOutput(false);
+  el('exportBills').onclick=()=>paymentOutput(true);
   el('statusFilter').onchange=()=>{picked.clear();refreshLedger()};
   el('pickAll').onchange=e=>{
     picked.clear();
@@ -120,13 +146,17 @@ function dashboardView(){
   const month=today().slice(0,7), students=registered(),cash={},growth={},summary={pendaftaran:0,bulanan:0};
   let debt=0;
   for(const r of students){const m=monthOf(r);if(m)growth[m]=(growth[m]||0)+1;}
-  for(const a of Object.values(accountsData))for(const b of Object.values(a.bills||{})){
-    debt+=b.total-paid(b);
-    for(const t of Object.values(b.payments||{})){
-      const m=t.date.slice(0,7);
-      cash[m]=(cash[m]||0)+t.amount;
-      if(m===month)summary[b.kind]+=t.amount;
-    }
+  const receive=(t,kind)=>{
+    if(!t.amount||!t.date)return;
+    const m=t.date.slice(0,7);
+    cash[m]=(cash[m]||0)+t.amount;
+    if(m===month)summary[kind]+=t.amount;
+  };
+  for(const a of Object.values(accountsData)){
+    const fee=courseLedger.fee(a,courseSettings);
+    if(fee!==null)debt+=Math.max(0,fee-courseLedger.total(a));
+    for(const b of Object.values(a.bills||{}))for(const t of Object.values(b.payments||{}))receive(t,b.kind);
+    for(const t of Object.values(a.courseReceipts||{}))receive(t,t.slot===0?'pendaftaran':'bulanan');
   }
   const months=Array.from({length:6},(_,i)=>{const d=new Date(month+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-5+i);return d.toISOString().slice(0,7);});
   function chart(title,series,format){
@@ -148,7 +178,7 @@ function form(title,subtitle,fields,submit){
   f.onsubmit=async e=>{
     e.preventDefault();
     if(!submit)return;
-    const v=Object.fromEntries(new FormData(f));
+    const data=new FormData(f),v=Object.fromEntries(data);v.picks=data.getAll("pick");
     for(const k of ['amount','total'])if(k in v)v[k]=Number(v[k]);
     if(!confirm(title+' · '+(subtitle||v.nama||'')+'?'))return;
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
@@ -161,37 +191,40 @@ async function importStudents(all){
   const rows=registered().filter(r=>studentState(r)==='AKTIF'&&!accountsData[keyOf(r)]?.included&&codeOf(r)&&(!all||!Object.values(accountsData[keyOf(r)]?.log||{}).some(e=>e.op==='remove')));
   if(!rows.length)return alert('Tidak ada siswa aktif yang perlu diimpor.');
   const add=r=>post(accountsData[keyOf(r)]||{code:codeOf(r)},'include');
-  if(!all)return form('Impor siswa aktif','',`<label>Siswa<select name="i">${rows.map((r,i)=>`<option value="${i}">${esc(label(r))}</option>`).join('')}</select></label>`,v=>add(rows[v.i]));
+  if(!all){
+    form('Impor siswa aktif','Centang siswa yang akan dimasukkan ke daftar pembayaran.',
+      '<input id="paySearch" type="search" placeholder="Cari siswa"><label class="payTick"><input type="checkbox" id="payAll">Pilih semua yang tampil <span id="payPicked"></span></label><div class="payPickList">'+rows.map((r,i)=>'<label class="payTick"><input type="checkbox" name="pick" value="'+i+'">'+esc(label(r))+'</label>').join('')+'</div>',async v=>{
+        const chosen=v.picks.map(i=>rows[i]);if(!chosen.length)throw Error('Centang minimal satu siswa.');
+        await addMany(chosen);
+      });
+    const picks=[...el('cashForm').querySelectorAll('[name=pick]')],visible=()=>picks.filter(c=>c.parentElement.style.display!=='none'),check=el('payAll');
+    function sync(){const shown=visible(),n=shown.filter(c=>c.checked).length;check.checked=!!n&&n===shown.length;check.indeterminate=n>0&&n<shown.length;check.disabled=!shown.length;el('payPicked').textContent=picks.filter(c=>c.checked).length+' dipilih';}
+    check.onchange=()=>{visible().forEach(c=>c.checked=check.checked);sync()};
+    el('paySearch').oninput=e=>{picks.forEach(c=>c.parentElement.style.display=label(rows[c.value]).toLowerCase().includes(e.target.value.toLowerCase().trim())?'':'none');sync()};
+    picks.forEach(c=>c.onchange=sync);sync();return;
+  }
   if(!confirm('Masukkan '+rows.length+' siswa aktif ke daftar angsuran?'))return;
-  let failed=[];
-  for(const r of rows)try{await add(r);}catch(e){failed.push(codeOf(r)+' '+e.message);}
-  alert('Berhasil '+(rows.length-failed.length)+' dari '+rows.length+' siswa.\n'+failed.join('\n'));
+  await addMany(rows);
+  async function addMany(list){
+    const failed=[];
+    for(const r of list)try{await add(r);}catch(e){failed.push(codeOf(r)+' '+e.message);}
+    alert('Berhasil '+(list.length-failed.length)+' dari '+list.length+' siswa.\n'+failed.join('\n'));
+  }
 }
-function renderBills(){
-  const dst=el('accounts'),query=el('findBill').value.trim().toLowerCase(),period=el('monthBill').value;
+function renderLegacyBills(){
+  const dst=el('legacyAccounts'),query=el('findBill').value.trim().toLowerCase(),period=el('monthBill').value;
   const byCode=new Map(registered().map(r=>[keyOf(r),r]));
   const actions=[];
   const button=(text,fn)=>`<button data-action="${actions.push(fn)-1}">${text}</button>`;
   const rows=[],list=[];
   for(const [key,a] of Object.entries(accountsData)){
+    if(!Object.keys(a.bills||{}).length)continue;
     const r=byCode.get(key),title=label(r||a);
     if(!title.toLowerCase().includes(query)) continue;
     const history=()=>form('Jejak perubahan',title,Object.values(a.log||{}).sort((x,y)=>y.at-x.at).map(e=>`<div class="tile my-2 break-words"><b>${esc(({adjust:'Edit tagihan',correct:'Koreksi pembayaran',pay:'Pembayaran',invoice:'Tagihan',remove:'Keluar',include:'Impor',manual:'Manual',status:'Status'})[e.op])} ${esc(e.bill)} ${esc(e.ref)}</b><small>${esc(new Date(e.at).toLocaleString('id-ID'))} · ${esc(e.uid)}</small>${esc(e.reason)}<br>${esc(JSON.stringify(e.before||e.from||''))} → ${esc(JSON.stringify(e.after||e.to||''))}</div>`).join(''));
     const run=async(op,fields={})=>{if(confirm('Konfirmasi perubahan daftar untuk '+title+'?'))await post(a,op,fields);};
-    const enabled=a.included&&(!a.id||r);
-    const tools=[button('Riwayat',history)];
-    if(enabled){
-      tools.unshift(button('+ Tagihan',()=>form('Buat tagihan',title,
-        '<label>Jenis<select name="kind"><option value="bulanan">Bulanan / angsuran</option><option value="pendaftaran">Pendaftaran</option></select></label>'+
-        input('period','Periode',period||today().slice(0,7),'month')+input('total','Nominal (Rp)','','number')+input('note','Catatan'),v=>post(a,'invoice',v))));
-      tools.push(button('Keluarkan',()=>run('remove')));
-    }
-    if(!a.id){
-      if(!a.included&&a.state==='AKTIF')tools.push(button('Masukkan kembali',()=>run('include')));
-      tools.push(button('Status',()=>form('Status siswa manual',title,'<select name="state">'+states.map(x=>'<option '+(a.state===x?'selected':'')+'>'+x+'</option>').join('')+'</select>',v=>post(a,'status',v))));
-    }
     if(a.included||a.bills||!a.id||Object.values(a.log||{}).some(e=>e.op==='remove'))
-      list.push(`<div class="wrap py-2 border-b border-slate-800"><span class="flex-1">${esc(title)}<small>${enabled?'Dalam daftar':'Di luar daftar'} · ${esc(a.id&&!r?'Arsip':studentState(r||a))}</small></span>${tools.join('')}</div>`);
+      list.push(`<div class="wrap py-2 border-b border-slate-800"><span class="flex-1">${esc(title)}</span>${button('Riwayat lama',history)}</div>`);
     for(const [bill,b] of Object.entries(a.bills||{})){
       if(period&&b.period!==period||el('kindBill').value&&el('kindBill').value!==b.kind)continue;
       const sum=paid(b),left=b.total-sum,info=title+' · '+b.kind+' '+b.period;
@@ -212,3 +245,94 @@ function renderBills(){
     try{b.disabled=true;await actions[b.dataset.action]();}catch(err){alert(err.message);}finally{b.disabled=false;}
   };
 }
+
+function displayedAccounts(){
+  const byCode=new Map(registered().map(r=>[keyOf(r),r]));
+  const q=el('findBill').value.trim().toLowerCase(),view=el('payList').value;
+  return Object.entries(accountsData).filter(([,a])=>a.included||a.bills||a.courseReceipts||!a.id||a.closedFee||Object.values(a.log||{}).some(e=>['remove','include','manual'].includes(e.op)))
+    .map(([k,a])=>({a,r:byCode.get(k),included:a.included&&(!a.id||byCode.has(k))}))
+    .filter(x=>(view==='all'||(view==='included'?x.included:!x.included))&&label(x.r||x.a).toLowerCase().includes(q))
+    .sort((x,y)=>label(x.r||x.a).localeCompare(label(y.r||y.a),'id',{numeric:true}));
+}
+function paymentMetrics(a){
+  const slots=courseLedger.slots(a),total=slots.reduce((n,s)=>n+s.total,0),fee=courseLedger.fee(a,courseSettings);
+  return {slots,total,fee,left:fee===null?null:fee-total,status:fee===null?'BELUM DITETAPKAN':total>=fee?'LUNAS':'BELUM LUNAS'};
+}
+function editCourse(a,r){
+  if(!courseSettings.total)return alert('Simpan total biaya kursus terlebih dahulu.');
+  const {slots,fee}=paymentMetrics(a);
+  form('Edit pembayaran',label(r||a)+' · Biaya kursus '+rp(fee),
+    '<p class="my-2 text-slate-300">Isi total nominal yang telah dibayar pada setiap tahap. Tanggal dipakai untuk tambahan pembayaran baru. Pengurangan nominal memerlukan alasan dan hanya mengoreksi penerimaan baru.</p>'+
+    slots.map((s,i)=>'<div class="tile my-2"><strong>'+slotNames[i]+'</strong>'+
+      input('total'+i,'Total dibayar (Rp)',s.total,'number')+
+      input('date'+i,'Tanggal tambahan pembayaran',today(),'date')+
+      '<small>Sudah tercatat '+rp(s.total)+(s.legacy?' · Penerimaan lama '+rp(s.legacy):'')+'</small></div>').join('')+
+    '<label>Alasan koreksi (jika mengurangi pembayaran)<input name="reason" maxlength="250"></label>',
+    v=>post(a,'courseEdit',{totals:slots.map((s,i)=>Number(v['total'+i])),dates:slots.map((s,i)=>v['date'+i]),reason:v.reason||''}));
+}
+function showCourseHistory(a,r){
+  const entries=Object.entries(a.courseReceipts||{}).sort((x,y)=>y[1].date.localeCompare(x[1].date));
+  const log=Object.values(a.log||{}).filter(e=>['courseEdit','courseCorrect','remove','include','manual','status'].includes(e.op)).sort((x,y)=>y.at-x.at);
+  const history=entries.map(([ref,t],i)=>'<div class="tile my-2"><strong>'+esc(slotNames[t.slot]||'Pembayaran')+'</strong><div>'+rp(t.amount)+' · '+esc(t.date)+'</div><button type="button" data-receipt="'+i+'">Koreksi nominal / tanggal</button></div>').join('');
+  form('Riwayat pembayaran',label(r||a),
+    '<p>Penerimaan pada tabel baru</p>'+(history||'<p>Belum ada penerimaan baru.</p>')+
+    '<details class="mt-3"><summary>Jejak perubahan</summary>'+log.map(e=>'<div class="tile my-2 break-words"><b>'+esc(({courseEdit:'Edit pembayaran',courseCorrect:'Koreksi penerimaan',remove:'Keluar daftar',include:'Masuk daftar',manual:'Siswa manual',status:'Status'})[e.op]||e.op)+'</b><small>'+esc(new Date(e.at).toLocaleString('id-ID'))+'</small>'+esc(e.reason||'')+'<br>'+esc(JSON.stringify(e.before||e.from||''))+' → '+esc(JSON.stringify(e.after||e.to||''))+'</div>').join('')+'</details>'+
+    '<p class="mt-3 text-xs">Penerimaan yang berasal dari sistem tagihan sebelumnya tersedia pada bagian rincian tagihan lama.</p>');
+  for(const b of el('cashForm').querySelectorAll('[data-receipt]'))b.onclick=()=>{
+    const [ref,t]=entries[Number(b.dataset.receipt)];
+    el('cashDialog').close();
+    form('Koreksi pembayaran',label(r||a)+' · '+slotNames[t.slot],
+      input('amount','Nominal benar (0 untuk batal)',t.amount,'number')+
+      input('date','Tanggal pembayaran',t.date,'date')+input('reason','Alasan koreksi','','text',250),
+      v=>post(a,'courseCorrect',{ref,amount:v.amount,date:v.date,reason:v.reason}));
+  };
+}
+const courseHeaders=['No.','Nama siswa / NISGLC','Pendaftaran','Angsuran 1','Angsuran 2','Angsuran 3','Total dibayar','Sisa angsuran','Status'];
+function courseTable(items,print=false){
+  const tasks=[];
+  const button=(title,fn)=>'<button type="button" data-job="'+(tasks.push(fn)-1)+'">'+title+'</button>';
+  const body=items.map(({a,r,included},i)=>{
+    const m=paymentMetrics(a);
+    const actions=[button('Riwayat',()=>showCourseHistory(a,r))];
+    if(included){
+      actions.unshift(button('Edit',()=>editCourse(a,r)));
+      actions.push(button('Hapus',async()=>{if(confirm('Keluarkan '+label(r||a)+' dari daftar? Riwayat pembayaran dan data siswa tetap tersimpan.'))await post(a,'remove')}));
+    }else if((!a.id||r)&&studentState(r||a)==='AKTIF'){
+      actions.push(button('Masukkan kembali',async()=>{if(confirm('Masukkan kembali '+label(r||a)+'?'))await post(a,'include')}));
+    }
+    if(!a.id)actions.push(button('Status',()=>form('Status siswa manual',label(a),'<select name="state">'+states.map(x=>'<option '+(a.state===x?'selected':'')+'>'+x+'</option>').join('')+'</select>',v=>post(a,'status',v))));
+    const left=m.left===null?'—':m.left<0?'Lebih '+rp(-m.left):rp(m.left);
+    return '<tr><td>'+(i+1)+'</td><td><strong>'+esc((r||a).nama||(r||a).nama_lengkap||'-')+'</strong><small>'+esc(codeOf(r||a))+'</small><small>Biaya '+(m.fee===null?'—':rp(m.fee))+(included?'':' · Di luar daftar')+'</small></td>'+
+      m.slots.map(s=>'<td>'+rp(s.total)+(s.dates.length?'<small class="slotDate">'+esc(s.dates.join(', '))+'</small>':'')+'</td>').join('')+
+      '<td class="paidTotal">'+rp(m.total)+'</td><td class="leftTotal '+(m.status==='LUNAS'?'lunas':'')+'">'+left+'</td><td style="color:'+(m.status==='LUNAS'?'#16a34a':m.status==='BELUM LUNAS'?'#f87171':'#64748b')+';font-weight:700">'+m.status+'</td>'+
+      (print?'':'<td><div class="wrap">'+actions.join('')+'</div></td>')+'</tr>';
+  }).join('');
+  return {html:'<table id="'+(print?'coursePrintTable':'courseTable')+'" class="w-full"><thead><tr>'+courseHeaders.map(x=>'<th>'+x+'</th>').join('')+(print?'':'<th>Aksi</th>')+'</tr></thead><tbody>'+body+'</tbody></table>',tasks};
+}
+function renderBills(){
+  const dst=el('accounts'),items=displayedAccounts(),{html,tasks}=courseTable(items);
+  const metrics=items.map(x=>paymentMetrics(x.a));
+  const received=metrics.reduce((n,m)=>n+m.total,0),remaining=metrics.reduce((n,m)=>n+Math.max(0,m.left||0),0),unknown=metrics.filter(m=>m.left===null).length;
+  dst.innerHTML='<div class="wrap mb-3"><strong>'+items.length+' siswa</strong><span>· Total dibayar <strong class="text-emerald-400">'+rp(received)+'</strong></span><span>· Sisa terhitung <strong class="text-rose-300">'+rp(remaining)+'</strong></span>'+(unknown?'<span>'+unknown+' biaya belum ditetapkan</span>':'')+'</div>'+
+    '<div class="overflow-x-auto">'+html+'</div>'+(items.length?'':'<p class="py-4 text-slate-400">Belum ada siswa pada pilihan daftar ini.</p>');
+  dst.onclick=async e=>{const b=e.target.closest('[data-job]');if(!b)return;try{b.disabled=true;await tasks[Number(b.dataset.job)]();}catch(err){alert(err.message);}finally{b.disabled=false;}};
+  renderLegacyBills();
+}
+function paymentOutput(excel){
+  if(!loadedCash)return alert('Data masih dimuat.');
+  const items=displayedAccounts();if(!items.length)return alert('Belum ada daftar pembayaran untuk pilihan ini.');
+  if(excel){
+    if(typeof XLSX==='undefined')return alert('Komponen Excel belum tersedia. Coba muat ulang.');
+    const data=items.map(({a,r,included},i)=>{
+      const m=paymentMetrics(a),out={'No.':i+1,'Nama':(r||a).nama||(r||a).nama_lengkap||'-','NISGLC':codeOf(r||a),'Biaya kursus':m.fee??''};
+      m.slots.forEach((s,i)=>{out[slotNames[i]]=s.total;out['Tanggal '+slotNames[i]]=s.dates.join(', ')});
+      return {...out,'Total dibayar':m.total,'Sisa angsuran':m.left===null?'':Math.max(0,m.left),'Kelebihan bayar':m.left===null?'':Math.max(0,-m.left),'Status':m.status,'Daftar':included?'Dalam daftar':'Di luar daftar'};
+    });
+    const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(data);ws['!cols']=Object.keys(data[0]).map(k=>({wch:k==='Nama'?28:k.startsWith('Tanggal')?24:18}));XLSX.utils.book_append_sheet(wb,ws,'Pembayaran siswa');XLSX.writeFile(wb,'Pembayaran_LKP_'+today()+'.xlsx');return;
+  }
+  let paper=el('paymentPrint');
+  if(!paper){paper=document.createElement('div');paper.id='paymentPrint';document.body.append(paper);}
+  paper.innerHTML='<h1>LKP GLOBAL COURSE · REKAP PEMBAYARAN SISWA</h1><p>Tanggal cetak '+today()+' · Biaya umum '+(courseSettings.total?rp(courseSettings.total):'Belum ditetapkan')+' · '+items.length+' siswa</p>'+courseTable(items,true).html;
+  document.body.classList.add('printPayment');window.print();
+}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('printPayment');el('paymentPrint')?.replaceChildren()});
